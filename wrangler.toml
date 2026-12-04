@@ -14,7 +14,7 @@ run_worker_first = ["/api/*"]
 # Créer avec : npx wrangler kv namespace create PRISCA_KV   puis coller l'id ci-dessous.
 [[kv_namespaces]]
 binding = "PRISCA_KV"
-id = "A_REMPLACER_PAR_L_ID_KV"
+id = "4189e44b8dfd40c09e028c30f9960fbd"
 preview_id = "prisca-kv-local"
 
 [vars]
