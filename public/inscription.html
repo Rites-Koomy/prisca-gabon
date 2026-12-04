@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Inscription · Prisca Biyogo</title>
+<link rel="icon" href="/assets/timmy-icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#00855a;--ink:#0f1a14;--mute:#55635a;--line:#d5ddd7}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 Figtree,system-ui,sans-serif;color:var(--ink);background:#f3f7f4}
+header{background:#04110c;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 28px) 20px 26px}
+.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.av{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 8%;background:#d8c7b1;box-shadow:0 0 0 3px #fcd116}
+.logo{height:22px}
+h1{margin:0;font-size:26px;line-height:1.15;letter-spacing:-.02em}
+header p{margin:6px 0 0;color:#a9c7b7}
+main{padding:22px 20px 40px;max-width:520px;margin:0 auto}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 5px}
+input{width:100%;font:17px Figtree,system-ui,sans-serif;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+input:focus{outline:2px solid var(--g);outline-offset:1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{margin-top:22px;width:100%;font:700 18px Figtree,sans-serif;padding:16px;border:0;border-radius:14px;background:var(--g);color:#fff;cursor:pointer}
+button:disabled{opacity:.6}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+.err{color:#c62828;font-weight:600;margin-top:12px}
+.ok{text-align:center;padding:30px 6px}
+.ok .big{width:76px;height:76px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font-size:40px;margin:0 auto 16px}
+.ok h2{margin:0 0 8px;font-size:24px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hd"><img class="av" src="/assets/prisca-poster.jpg" alt=""><img class="logo" src="/assets/timmy-logo-blanc.png" alt="Timmy"></div>
+  <h1 id="h">Recevez le compte-rendu</h1>
+  <p id="sub">Prisca Biyogo, secrétaire de séance</p>
+</header>
+<main>
+  <form id="f" novalidate>
+    <div class="two">
+      <div><label for="prenom">Prénom</label><input id="prenom" autocomplete="given-name" required></div>
+      <div><label for="nom">Nom</label><input id="nom" autocomplete="family-name" required></div>
+    </div>
+    <label for="entreprise">Entreprise</label><input id="entreprise" autocomplete="organization">
+    <label for="fonction">Fonction (facultatif)</label><input id="fonction" autocomplete="organization-title">
+    <label for="email">Email</label><input id="email" type="email" inputmode="email" autocomplete="email" required>
+    <div class="err" id="err" hidden></div>
+    <button id="b" type="submit">Je m'inscris</button>
+    <p class="note">Votre email sert uniquement à vous adresser le compte-rendu de cette séance.</p>
+  </form>
+  <div class="ok" id="ok" hidden><div class="big">✓</div><h2 id="okT">Merci</h2><p>Vous recevrez le compte-rendu par email dès la clôture de la séance.</p></div>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const s=new URLSearchParams(location.search).get('s')||'';
+fetch('/api/session-info?s='+encodeURIComponent(s)).then(r=>r.json()).then(j=>{
+  if(!j.ok){$('err').textContent="Ce lien d'inscription n'est plus valable. Demandez le QR code à l'organisateur.";$('err').hidden=false;$('b').disabled=true;return}
+  $('h').textContent=j.title||'Recevez le compte-rendu';$('sub').textContent=[j.date,j.place].filter(Boolean).join(' · ')||'Prisca Biyogo, secrétaire de séance';
+}).catch(()=>{});
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();$('err').hidden=true;
+  const d={session:s,prenom:$('prenom').value.trim(),nom:$('nom').value.trim(),entreprise:$('entreprise').value.trim(),fonction:$('fonction').value.trim(),email:$('email').value.trim()};
+  if(!d.prenom||!d.nom||!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(d.email)){$('err').textContent='Merci d’indiquer prénom, nom et un email valide.';$('err').hidden=false;return}
+  $('b').disabled=true;$('b').textContent='Envoi…';
+  try{const r=await fetch('/api/guests',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok)throw new Error(j.error==='session'?"Ce lien d'inscription n'est plus valable.":'Inscription impossible, réessayez.');
+    $('f').hidden=true;$('ok').hidden=false;$('okT').textContent='Merci '+d.prenom;
+  }catch(err){$('err').textContent=err.message;$('err').hidden=false;$('b').disabled=false;$('b').textContent="Je m'inscris"}
+});
+}
+</script>
+</body>
+</html>

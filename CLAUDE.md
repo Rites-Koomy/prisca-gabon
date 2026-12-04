@@ -1,0 +1,107 @@
+# Prisca — consignes pour Claude Code
+
+Tu reprends un projet démarré par Claude (session claude.ai) pour Rites. Lis ce fichier en entier avant de toucher au code. Rites n'est pas développeur : explique simplement, en français, et fais toi-même les manipulations techniques quand c'est possible.
+
+## Le but
+
+Prisca Biyogo est une « assistante de direction IA » vendue par Timmy (Libreville, Gabon, zone OHADA ; fiche : https://timmy.africa/workers/prisca-biyogo). Elle n'existait pas encore : ce projet est sa **démo en direct**, devant ~30 des plus grands chefs d'entreprise du Gabon, lors d'une réunion du patronat, **en présentiel au Gabon**. Rites est en France : une personne sur place manipule l'ordinateur relié au grand écran.
+
+Scénario de la démo (quelques minutes, il faut un effet « waouh ») :
+1. Écran d'accueil : Prisca (orbe animé qui réagit au son), QR code « Scannez pour recevoir le compte-rendu ». Les invités s'inscrivent sur leur téléphone (prénom, nom, entreprise, fonction, email) et apparaissent en direct.
+2. L'opérateur appuie sur **Espace** : Prisca salue la salle à voix haute, puis écoute. Transcription en direct, voix distinguées (« Intervenant 1, 2… »), cartes « Décision / Action / Échéance / Montant » qui apparaissent.
+3. **Entrée** : la séance est close, Claude rédige le compte-rendu décisionnel qui s'écrit sous les yeux du public (synthèse, décisions, arbitrages, matrice d'actions qui/quoi/quand, points en suspens, prochaine séance).
+4. Compte à rebours de 8 s (Échap pour annuler), puis envoi d'un email personnalisé à chaque participant, tuiles qui passent au vert une à une. Écran final avec les chiffres, Prisca conclut à voix haute.
+
+## Architecture
+
+Un seul **Cloudflare Worker** avec assets statiques. Pas de framework, pas d'étape de build.
+
+```
+public/index.html        écran de démo (grand écran) + panneau opérateur (touche R)
+public/inscription.html  formulaire mobile des invités (lien du QR code : /inscription?s=<session>)
+src/worker.js            routes /api/*, clés côté serveur uniquement
+wrangler.toml            config Cloudflare (assets, KV PRISCA_KV, variables)
+public/assets/           vidéo de Prisca (prisca.mp4 + vidéos d'état optionnelles), logo Timmy
+docs/prompts-flow.md     prompts pour générer les vidéos d'état dans Google Flow
+tests/                   mock de l'API Anthropic + test de bout en bout Playwright (mode simulation)
+```
+
+Routes (`src/worker.js`) :
+| Route | Accès | Rôle |
+|---|---|---|
+| `GET /api/session-info?s=` | public | titre de la séance pour le formulaire |
+| `POST /api/guests` | public | inscription d'un invité (KV, TTL 3 jours) |
+| `GET /api/status` | code | état des clés (affiché par « Tout vérifier ») |
+| `POST /api/session` | code | crée une séance d'inscription (id court) |
+| `GET /api/guests?session=` | code | liste des inscrits (sondée toutes les 4 s) |
+| `POST /api/redact` | code | Claude (Messages API, streaming SSE → texte brut) |
+| `POST /api/send` | code | un email par participant, via Resend ou Brevo |
+| `POST /api/tts` | code | voix ElevenLabs ; 204 si pas de clé → voix du navigateur |
+| `POST /api/stt-token` | code | jeton Deepgram temporaire (60 s) pour le WebSocket du navigateur |
+
+« code » = en-tête `x-demo-code` égal au secret `DEMO_CODE`.
+
+Points clés du front (`public/index.html`, JS sans dépendance sauf qrcodejs via cdnjs) :
+- **Sources sonores multiples** : chaque micro coché dans les réglages est ouvert avec `getUserMedia`. Par défaut, mixage en une piste (micros dans la même salle, sinon les mêmes paroles seraient transcrites plusieurs fois). Option « Sources isolées » : `ChannelMergerNode` → Deepgram `multichannel=true` (un canal par source, utile pour une table de mixage multi-pistes ou une visio).
+- **Transcription** : AudioWorklet → PCM 16 bits 16 kHz → WebSocket `wss://api.deepgram.com/v1/listen` (nova-3, `language=fr`, `diarize=true`, résultats intermédiaires). Authentification navigateur : sous-protocole `['bearer', jwt]`. Repli automatique sur `webkitSpeechRecognition` (Chrome, sans distinction des voix) si Deepgram échoue.
+- Pendant que Prisca parle, l'audio envoyé est mis à zéro (sinon elle se transcrit elle-même).
+- **Format de sortie de Claude** : des lignes `CLE: champ || champ` (voir `FORMAT` dans le worker), parsées au fil du flux pour afficher le document progressivement. Ne passe pas à du JSON : l'affichage progressif en dépend.
+- **Enregistrement** : `MediaRecorder` sur le mix, téléchargeable en .webm (réglages).
+- **Lien de configuration** : « Copier le lien tout prêt » encode la séance, les participants, le code et l'id d'inscription dans `#cfg=` ; Rites peut tout préparer depuis la France et envoyer le lien à l'opérateur.
+- **Vidéos d'état** : `VID` donne, pour chaque état, une liste de fichiers `/assets/prisca-<nom>.mp4` essayés dans l'ordre (HEAD) ; sinon `prisca.mp4`. Présents : `prisca-accueil` (accueil, parole, conclusion), `prisca-ecoute`, `prisca-redaction` (rédaction et envoi). Ajouter `prisca-parle`, `prisca-envoi` ou `prisca-conclusion` suffit pour qu'ils soient pris. Fondu enchaîné avec léger travelling (scale) entre deux balises `<video>`. Les vidéos sources de Rites sont dans `Medias/` (non déployé) ; les versions en ligne sont réencodées en 720x1280, sans son, et bouclées sans saut (la dernière seconde se fond dans la première). Le halo du cadre et les barres sous la vidéo suivent le niveau sonore.
+- Raccourcis : Espace écouter/pause · Entrée clore et rédiger · S envoyer · Échap annuler l'envoi · R réglages · F plein écran.
+
+Modèle Claude : `claude-opus-5-5` (variable `MODEL`), `effort: low` pour la vitesse, `fallbacks: "default"` avec la bêta `server-side-fallback-2026-07-01` (repli automatique sans cette option si l'API renvoie 400). Ne descends pas de modèle sans l'accord de Rites.
+
+## Ce qui est vérifié, et ce qui ne l'est pas
+
+Vérifié en local (`wrangler dev` + mock Anthropic + Playwright) : pages, inscription KV, statut, flux de rédaction, parsing progressif, envoi (mocké), écrans de bout en bout en mode simulation.
+
+**Pas encore vérifié avec les vrais services** (à faire en priorité) :
+1. Deepgram en direct : jeton `/v1/auth/grant`, connexion WebSocket avec `['bearer', token]`, qualité du français et de la diarisation, `multichannel`. Si le sous-protocole est refusé, vérifier la doc « Using the Sec-WebSocket-Protocol » de Deepgram.
+2. Appel Anthropic réel (clé, modèle, `output_config.effort`, `fallbacks`).
+3. Envoi réel Resend ou Brevo depuis `MAIL_FROM` (domaine vérifié !).
+4. ElevenLabs : choisir une voix féminine française (`ELEVENLABS_VOICE_ID`), la voix par défaut est anglaise.
+5. Le QR code (qrcodejs chargé depuis cdnjs ; si bloqué, l'URL s'affiche en texte).
+
+## Mise en route (à faire avec Rites)
+
+```bash
+npm install
+npx wrangler login                              # ouvre le navigateur, Rites se connecte à Cloudflare
+npx wrangler kv namespace create PRISCA_KV      # copier l'id dans wrangler.toml
+npx wrangler secret put ANTHROPIC_API_KEY
+npx wrangler secret put DEMO_CODE
+npx wrangler secret put RESEND_API_KEY          # ou BREVO_API_KEY
+npx wrangler secret put DEEPGRAM_API_KEY
+npx wrangler secret put ELEVENLABS_API_KEY      # facultatif (+ ELEVENLABS_VOICE_ID en variable)
+npx wrangler deploy
+```
+Ne jamais écrire une clé dans un fichier suivi par git. En local : `.dev.vars` (ignoré par git), modèle dans `.dev.vars.example`.
+
+Domaine : si `timmy.africa` est dans le Cloudflare de Rites, ajouter `prisca.timmy.africa` (Workers → prisca → Settings → Domains & Routes), et vérifier le domaine dans Resend (intégration Cloudflare en un clic) pour envoyer depuis `prisca@timmy.africa`.
+
+Git : dépôt **privé** sur GitHub (`prisca`), puis éventuellement Cloudflare Workers Builds (Workers → prisca → Settings → Builds → connecter le dépôt) pour déployer à chaque push.
+
+Test local :
+```bash
+node tests/mock-anthropic.mjs &                 # faux Claude sur le port 8799
+printf 'ANTHROPIC_API_KEY=test\nDEMO_CODE=1234\nANTHROPIC_BASE_URL=http://127.0.0.1:8799\n' > .dev.vars
+npm run dev                                     # http://localhost:8787
+node tests/ui-smoke.cjs                         # parcours complet en simulation (Playwright)
+```
+
+## Pistes d'amélioration (par ordre de valeur pour la démo)
+
+1. Répétition réelle sur le Mac de Rites avec toutes les clés, puis sur l'ordinateur du Gabon.
+2. Voix française naturelle et phrases d'accueil / de conclusion soignées.
+3. Intégrer les vidéos d'état générées par Rites dans Flow (`docs/prompts-flow.md`), les compresser (`ffmpeg -crf 24 -movflags +faststart`, sans audio).
+4. Associer les « Intervenant N » aux noms des inscrits (l'opérateur renomme d'un clic, ou Claude déduit des prénoms prononcés) et les afficher dans la transcription.
+5. Résilience réseau : reconnexion Deepgram déjà gérée ; ajouter une file d'attente si `/api/send` échoue (renvoi automatique).
+6. Pièce jointe PDF du compte-rendu dans l'email.
+
+## Règles
+
+- La démo est en direct devant des dirigeants : toute nouveauté doit garder les plans B qui marchent (simulation, collage de texte, repli transcription navigateur, envoi manuel avec S).
+- Ne jamais afficher de contenu inventé comme s'il était capté en direct : la simulation est un mode de répétition, signalé « (simulation) ».
+- Textes visibles en français soigné. Échapper toute donnée externe avant de l'insérer en HTML (fonction `esc`).

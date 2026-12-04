@@ -1,0 +1,31 @@
+# Configuration Cloudflare Workers pour Prisca
+name = "prisca"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+# Page web (public/) servie par Cloudflare ; les routes /api/* passent par le Worker.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+run_worker_first = ["/api/*"]
+
+# Base clé-valeur pour les inscriptions des invités.
+# Créer avec : npx wrangler kv namespace create PRISCA_KV   puis coller l'id ci-dessous.
+[[kv_namespaces]]
+binding = "PRISCA_KV"
+id = "A_REMPLACER_PAR_L_ID_KV"
+preview_id = "prisca-kv-local"
+
+[vars]
+MODEL = "claude-opus-5-5"
+EFFORT = "low"
+MAIL_FROM = "prisca@timmy.africa"
+MAIL_FROM_NAME = "Prisca Biyogo · Timmy"
+
+# Secrets (jamais dans ce fichier) : npx wrangler secret put NOM
+#   ANTHROPIC_API_KEY   (obligatoire)  rédaction du compte-rendu
+#   DEMO_CODE           (obligatoire)  code d'accès opérateur
+#   RESEND_API_KEY  ou  BREVO_API_KEY  envoi des emails
+#   DEEPGRAM_API_KEY    (recommandé)   transcription + distinction des voix
+#   ELEVENLABS_API_KEY  (facultatif)   voix naturelle ; ELEVENLABS_VOICE_ID pour choisir la voix

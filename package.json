@@ -1,0 +1,14 @@
+{
+  "name": "prisca",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prisca Biyogo, secrétaire de séance IA (démo Timmy) : écoute, compte-rendu décisionnel, envoi aux participants.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}
