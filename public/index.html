@@ -42,6 +42,27 @@ body{background:radial-gradient(120% 90% at 15% 40%,#0b2a1e 0%,var(--bg) 60%) fi
 .ph{display:flex;align-items:baseline;gap:14px;margin-bottom:clamp(10px,1.4vh,20px)}
 .ph h2{margin:0;font-size:clamp(20px,1.6vw,30px);letter-spacing:-.015em}
 .ph span{color:var(--mute);font-size:clamp(13px,.95vw,17px)}
+/* arrivée : portes de la salle */
+.doorsv{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,2.2vh,28px);min-height:0}
+.dwrap{display:flex;flex-direction:column;align-items:center;height:min(62vh,700px);aspect-ratio:.92;max-width:100%}
+.lintel{width:108%;padding:10px 18px 12px;border-radius:14px 14px 4px 4px;background:linear-gradient(180deg,#123e2d,#0a2a1e);border:1px solid rgba(252,209,22,.45);border-bottom:3px solid #c9a227;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.lintel span{display:block;font-size:clamp(11px,.8vw,14px);letter-spacing:.22em;text-transform:uppercase;color:#d9b84a;font-weight:700}
+.lintel b{display:block;font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:clamp(20px,1.7vw,32px);line-height:1.15;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doorway{position:relative;flex:1;width:100%;display:flex;perspective:1800px;background:radial-gradient(70% 60% at 50% 45%,#fff3cf 0%,#f2c86a 35%,#7a5a1c 75%,#2a1f0a 100%);border:10px solid #0b2219;border-top:0;box-shadow:inset 0 0 60px rgba(0,0,0,.55),0 30px 80px rgba(0,0,0,.55);overflow:hidden}
+.doorway:after{content:"";position:absolute;left:0;right:0;bottom:0;height:22%;background:linear-gradient(0deg,rgba(0,0,0,.35),transparent);pointer-events:none}
+.door{position:relative;flex:1;z-index:2;background:linear-gradient(90deg,rgba(255,255,255,.05),transparent 40%,rgba(0,0,0,.18)),linear-gradient(180deg,#0f4430,#0a2e20);transition:transform 1.7s cubic-bezier(.6,.05,.25,1),filter 1.7s;box-shadow:inset 0 0 0 1px rgba(252,209,22,.25)}
+.door.l{transform-origin:left center;border-right:1px solid rgba(0,0,0,.5)}
+.door.r{transform-origin:right center;border-left:1px solid rgba(255,255,255,.06)}
+.door:before,.door:after{content:"";position:absolute;left:14%;right:14%;border:2px solid rgba(217,184,74,.55);border-radius:6px;box-shadow:inset 0 0 18px rgba(0,0,0,.35)}
+.door:before{top:7%;height:38%}.door:after{bottom:7%;height:38%}
+.knob{position:absolute;top:50%;width:7px;height:min(13vh,120px);margin-top:calc(min(13vh,120px)/-2);border-radius:6px;background:linear-gradient(90deg,#8a6a12,#f4d35e,#8a6a12);box-shadow:0 4px 10px rgba(0,0,0,.5);z-index:3}
+.door.l .knob{right:9%}.door.r .knob{left:9%}
+.dwrap.open .door.l{transform:rotateY(-104deg);filter:brightness(.6)}
+.dwrap.open .door.r{transform:rotateY(104deg);filter:brightness(.6)}
+.enter{font:800 clamp(18px,1.5vw,26px) Figtree,sans-serif;padding:clamp(14px,1.4vw,20px) clamp(30px,3vw,52px);border:0;border-radius:999px;background:var(--yellow);color:#0f1a14;cursor:pointer;box-shadow:0 0 0 0 rgba(252,209,22,.6),0 14px 40px rgba(0,0,0,.45);animation:ent 2.2s infinite}
+.enter:hover{filter:brightness(1.08);transform:translateY(-1px)}
+@keyframes ent{70%{box-shadow:0 0 0 18px rgba(252,209,22,0),0 14px 40px rgba(0,0,0,.45)}100%{box-shadow:0 0 0 0 rgba(252,209,22,0),0 14px 40px rgba(0,0,0,.45)}}
+.dsub{margin:0;color:var(--mute);font-size:clamp(14px,1.05vw,19px)}
 /* welcome */
 .welcome{margin:auto 0;max-width:30ch}
 .welcome h2{font-size:clamp(34px,3.6vw,72px);line-height:1.04;letter-spacing:-.03em;margin:0 0 18px}
@@ -53,6 +74,7 @@ body{background:radial-gradient(120% 90% at 15% 40%,#0b2a1e 0%,var(--bg) 60%) fi
 .wgrid{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(18px,2.4vw,48px);align-items:center;min-height:0}
 .reg{width:clamp(240px,20vw,380px);padding:clamp(16px,1.4vw,26px);border-radius:20px;background:#fff;color:#0f1a14;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45)}
 .qr{width:100%;aspect-ratio:1;display:grid;place-items:center}
+.qr svg{width:100%;height:auto;display:block}
 .qr img,.qr canvas{width:100%!important;height:auto!important;image-rendering:pixelated}
 .regT{font-weight:800;font-size:clamp(17px,1.35vw,26px);line-height:1.15;margin-top:12px;letter-spacing:-.01em}
 .regN{margin-top:8px;color:#00855a;font-weight:700;font-size:clamp(14px,1vw,19px)}
@@ -115,11 +137,25 @@ body{background:radial-gradient(120% 90% at 15% 40%,#0b2a1e 0%,var(--bg) 60%) fi
 .final b{display:block;font-size:clamp(28px,2.6vw,50px);letter-spacing:-.02em;line-height:1.05}
 .final span{color:var(--mute);font-size:clamp(13px,.95vw,17px)}
 /* operator */
-.ops{position:fixed;right:14px;bottom:12px;display:flex;gap:8px;opacity:.18;transition:opacity .3s;z-index:20}
+.ops{display:flex;align-items:center;gap:10px;transition:opacity .4s}
+body.live .ops{opacity:.3}body.live .ops:hover,body.live .ops:focus-within{opacity:1}
+.top .gear{flex:none;width:46px;height:46px;padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;background:#1d4a38;color:#fff;border:1px solid rgba(255,255,255,.35);transition:transform .4s,opacity .4s}
+body.live .top .gear{opacity:.3}body.live .top .gear:hover{opacity:1}
+.gear svg{width:24px;height:24px}
+.top .gear:hover,.top .gear:focus-visible{transform:rotate(45deg);filter:brightness(1.2)}
+.hint{position:fixed;top:84px;right:24px;z-index:25;max-width:420px;background:#fcd116;color:#0f1a14;font:600 17px/1.35 Figtree,sans-serif;padding:14px 18px;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);cursor:pointer}
+.hint:before{content:"";position:absolute;top:-8px;right:16px;border:8px solid transparent;border-top:0;border-bottom-color:#fcd116}
+.hint kbd{background:#0f1a14;color:#fff;border-radius:6px;padding:1px 7px;font:700 15px Figtree,sans-serif}
+.codebox{margin:14px 0 4px;padding:12px 14px;border-radius:12px;background:rgba(252,209,22,.1);border:1px solid rgba(252,209,22,.5)}
+.drawer .codebox label{margin-top:0;color:#fcd116;font-weight:700;font-size:15px}
 .ops:hover,.ops:focus-within{opacity:1}
-.ops button,.drawer button{font:600 14px Figtree,sans-serif;border:0;border-radius:10px;padding:9px 13px;cursor:pointer;background:#16362a;color:#e8f5ee}
-.ops button.pri,.drawer button.pri{background:var(--green);color:#fff}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:#0a1a13;border-left:1px solid var(--line);z-index:30;overflow:auto;padding:22px;box-shadow:-20px 0 60px rgba(0,0,0,.5)}
+.ops button{font:700 16px Figtree,sans-serif;border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:10px 16px;cursor:pointer;background:#1d4a38;color:#fff}
+.ops button kbd{font:600 12px Figtree,sans-serif;opacity:.75;margin-left:4px;border:1px solid rgba(255,255,255,.35);border-radius:5px;padding:1px 5px}
+.ops button.pri{background:#00a86b;border-color:#00a86b;box-shadow:0 6px 20px rgba(0,168,107,.35)}
+.ops button:hover{filter:brightness(1.15)}
+.drawer button{font:600 14px Figtree,sans-serif;border:0;border-radius:10px;padding:9px 13px;cursor:pointer;background:#16362a;color:#e8f5ee}
+.drawer button.pri{background:var(--green);color:#fff}
+.drawer{position:fixed;top:0;left:0;bottom:0;width:min(520px,100%);background:#0a1a13;border-right:1px solid var(--line);z-index:30;overflow:auto;padding:22px;box-shadow:20px 0 60px rgba(0,0,0,.5)}
 .drawer h2{margin:0 0 4px;font-size:22px}
 .drawer h3{margin:22px 0 6px;font-size:15px;color:var(--yellow)}
 .drawer label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px;font-weight:600}
@@ -133,11 +169,11 @@ body{background:radial-gradient(120% 90% at 15% 40%,#0b2a1e 0%,var(--bg) 60%) fi
 .chk i.ok{background:var(--green)}.chk i.ko{background:var(--red)}.chk i.wa{background:var(--yellow)}
 .lvl{height:10px;border-radius:5px;background:#06140e;overflow:hidden;margin-top:8px}
 .lvl div{height:100%;width:0;background:linear-gradient(90deg,var(--green),var(--yellow));transition:width .08s}
-.toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#2a0f0c;border:1px solid var(--red);color:#ffd9d4;padding:12px 18px;border-radius:12px;z-index:40;font-weight:600;max-width:90vw}
+.toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#0d2a1f;border:1px solid rgba(252,209,22,.6);color:#fff3c4;padding:12px 18px;border-radius:12px;z-index:40;font-weight:600;max-width:90vw}
 @media(max-width:900px){body{overflow:auto}.app{height:auto}.stage{grid-template-columns:minmax(0,1fr)}.listen{grid-template-columns:minmax(0,1fr)}.pframe{height:70vh}.panel{min-height:70vh}.final{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/assets/qrcode.js"></script>
 </head>
 <body>
 <div class="app">
@@ -145,7 +181,12 @@ body{background:radial-gradient(120% 90% at 15% 40%,#0b2a1e 0%,var(--bg) 60%) fi
     <img class="brand" src="/assets/timmy-logo-blanc.png" alt="Timmy">
     <div class="meet" id="meetLbl">Séance</div>
     <div class="rec" id="recLbl" hidden><i></i><span id="recT">00:00</span></div>
+    <div class="ops" id="ops">
+      <button class="pri" id="bListen" type="button">▶ Écouter <kbd>Espace</kbd></button>
+      <button id="bEnd" type="button">Clore et rédiger <kbd>Entrée</kbd></button>
+    </div>
     <div id="clock" style="font-variant-numeric:tabular-nums"></div>
+    <button class="gear" id="bSet" type="button" title="Paramètres (touche R)" aria-label="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
   <div class="stage">
     <section class="presence">
@@ -159,7 +200,15 @@ body{background:radial-gradient(120% 90% at 15% 40%,#0b2a1e 0%,var(--bg) 60%) fi
       <div class="state" id="state" data-s="idle"><i></i><span id="stateT">Prête</span></div>
     </section>
     <section class="panel" id="panel">
-      <div id="vWelcome" class="wgrid">
+      <div id="vDoors" class="doorsv">
+        <div class="dwrap" id="dwrap">
+          <div class="lintel"><span>Salle de séance</span><b id="dTitle">Séance</b></div>
+          <div class="doorway"><div class="door l"><i class="knob"></i></div><div class="door r"><i class="knob"></i></div></div>
+        </div>
+        <button class="enter" id="bEnter" type="button">Entrer en salle</button>
+        <p class="dsub">Prisca vous attend pour ouvrir la séance.</p>
+      </div>
+      <div id="vWelcome" class="wgrid" hidden>
         <div class="welcome">
           <h2>Votre séance, <em>consignée</em> en temps réel.</h2>
           <p id="wSub">J'écoute vos échanges, je relève chaque décision et chaque engagement, puis j'adresse le compte-rendu à chaque participant dès la clôture.</p>
@@ -194,15 +243,12 @@ body{background:radial-gradient(120% 90% at 15% 40%,#0b2a1e 0%,var(--bg) 60%) fi
   </div>
 </div>
 
-<div class="ops" id="ops">
-  <button class="pri" id="bListen" type="button">▶ Écouter <kbd>Espace</kbd></button>
-  <button id="bEnd" type="button">Clore et rédiger <kbd>Entrée</kbd></button>
-  <button id="bSet" type="button">Réglages <kbd>R</kbd></button>
-</div>
 
+<div class="hint" id="hint" hidden>Pour commencer : appuyez sur <kbd>R</kbd> ou cliquez sur la roue ci-dessus, puis tapez le code d'accès.</div>
 <aside class="drawer" id="drawer" hidden>
   <div style="display:flex;justify-content:space-between;align-items:center"><h2>Réglages de la séance</h2><button id="bClose" type="button">Fermer</button></div>
   <p class="note">Visibles seulement par vous. Raccourcis : Espace = écouter / pause · Entrée = clore et rédiger · Échap = annuler l'envoi · R = réglages.</p>
+  <div class="codebox"><label for="fCode">1 · Code d'accès</label><input id="fCode" type="password" autocomplete="off" placeholder="Tapez le code puis « Tout vérifier »"><input id="fSession" type="hidden"></div>
   <h3>Vérifications</h3>
   <div class="chk" id="chk"><i></i><span>Cliquez sur « Tout vérifier »</span></div>
   <div class="lvl"><div id="lvl"></div></div>
@@ -226,7 +272,6 @@ body{background:radial-gradient(120% 90% at 15% 40%,#0b2a1e 0%,var(--bg) 60%) fi
   <textarea id="fGreet" rows="3"></textarea>
   <label class="tg"><input type="checkbox" id="fVoice" checked> Prisca parle à voix haute</label>
   <label class="tg"><input type="checkbox" id="fAuto" checked> Envoi automatique après 8 secondes (Échap pour annuler)</label>
-  <label for="fCode">Code d'accès</label><input id="fCode" type="password" autocomplete="off"><input id="fSession" type="hidden">
   <div class="row"><button id="bLink" type="button">Copier le lien tout prêt</button></div>
   <p class="note">Ce lien contient la séance, les participants et le code : envoyez-le seulement à la personne sur place.</p>
   <h3>Plan B</h3>
@@ -261,7 +306,7 @@ function saveCfg(){F.forEach(id=>ls.set('pr_'+id,$(id).value));['fVoice','fAuto'
 function people(){const m=new Map();(typeof guests!=='undefined'?guests:[]).forEach(g=>m.set(g.email,{name:(g.prenom+' '+g.nom).trim(),email:g.email,org:g.entreprise||''}));manualPeople().forEach(p=>{const k=p.email||('x'+m.size);if(!m.has(k))m.set(k,p)});return[...m.values()]}
 function manualPeople(){return $('fPeople').value.split(/\n|;/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/[^\s<>,;:]+@[^\s<>,;:]+\.[a-z]{2,}/i);const name=l.replace(/<[^>]*>/g,'').replace(m?m[0]:'','').replace(/^[\s,;:\-]+|[\s,;:\-]+$/g,'').trim();return{name:name||(m?m[0].split('@')[0]:l),email:m?m[0].toLowerCase():null}})}
 function applyCfg(){
-  $('meetLbl').textContent=($('fTitle').value||'Séance')+($('fPlace').value?' · '+$('fPlace').value:'');
+  $('dTitle').textContent=$('fTitle').value||'Réunion du patronat';$('meetLbl').textContent=($('fTitle').value||'Séance')+($('fPlace').value?' · '+$('fPlace').value:'');
   const p=people(),ok=p.filter(x=>x.email).length;
   $('pCount').textContent=p.length?`${ok} participant${ok>1?'s':''} avec email${p.length-ok?` · ${p.length-ok} sans email`:''}`:'Aucun participant';
 }
@@ -270,14 +315,14 @@ loadCfg();applyCfg();
 $('bLink').onclick=()=>{const o={};F.forEach(id=>o[id]=$(id).value);o.fVoice=$('fVoice').checked;o.fAuto=$('fAuto').checked;o.fSplit=$('fSplit').checked;const url=location.origin+location.pathname+'#cfg='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(o)))));navigator.clipboard?.writeText(url).then(()=>{$('bLink').textContent='Lien copié ✓'},()=>{prompt('Copiez ce lien',url)})};
 
 /* ---------- utilitaires UI ---------- */
-let phase='welcome';
+let phase='doors';var entering=false;
 // Vidéo par état : on prend le premier fichier présent dans la liste, sinon prisca.mp4.
 const VID={welcome:['accueil'],listen:['ecoute'],doc:['redaction'],send:['envoi','redaction'],done:['conclusion','accueil'],speak:['parle','accueil']};const vidOk={};let vidTok=0;
 async function vidExists(src){if(src in vidOk)return vidOk[src];try{const r=await fetch(src,{method:'HEAD'});vidOk[src]=r.ok&&/video/.test(r.headers.get('content-type')||'')}catch(e){vidOk[src]=false}return vidOk[src]}
 async function setVideo(key){const tok=++vidTok;let src='/assets/prisca.mp4';for(const n of (VID[key]||['accueil'])){const c='/assets/prisca-'+n+'.mp4';if(await vidExists(c)){src=c;break}}
   if(tok!==vidTok)return;const cur=document.querySelector('.pv.on')||$('vA');if(cur.getAttribute('src')===src)return;const nxt=cur.id==='vA'?$('vB'):$('vA');
   nxt.oncanplay=()=>{nxt.oncanplay=null;if(tok!==vidTok)return;try{nxt.currentTime=0}catch(e){}nxt.play().catch(()=>{});nxt.classList.add('on');cur.classList.remove('on')};nxt.src=src;nxt.load()}
-function show(v){phase=v;setVideo(v);['Welcome','Listen','Doc','Send','Done'].forEach(n=>$('v'+n).hidden=n.toLowerCase()!==v)}
+function show(v){phase=v;document.body.classList.toggle('live',v!=='welcome'&&v!=='doors');setVideo(v);['Doors','Welcome','Listen','Doc','Send','Done'].forEach(n=>$('v'+n).hidden=n.toLowerCase()!==v)}
 function setState(s,t){$('state').dataset.s=s;$('stateT').textContent=t}
 let toastT=null;function toast(m,ms=6000){$('toast').textContent=m;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,ms)}
 setInterval(()=>{$('clock').textContent=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})},1000);
@@ -597,11 +642,14 @@ setInterval(()=>{if(!$('drawer').hidden&&analyser){analyser.getByteFrequencyData
 /* ---------- inscription des invités (QR code) ---------- */
 var guests=[];
 function regUrl(){return location.origin+'/inscription?s='+encodeURIComponent($('fSession').value)}
+// QR code dessiné en SVG, sans service externe (bibliothèque locale /assets/qrcode.js).
+function qrSvg(text){const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount(),m=2,w=n+2*m;let d='';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c+m} ${r+m}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${w} ${w}" shape-rendering="crispEdges" role="img" aria-label="QR code d'inscription"><rect width="${w}" height="${w}" fill="#fff"/><path d="${d}" fill="#04110c"/></svg>`}
 function showReg(){
   if(!$('fSession').value){$('reg').hidden=true;return}
   $('reg').hidden=false;$('qr').innerHTML='';
-  if(window.QRCode){try{new QRCode($('qr'),{text:regUrl(),width:480,height:480,colorDark:'#04110c',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qr').textContent=regUrl()}}
-  else $('qr').innerHTML=`<div style="font-weight:700;word-break:break-all;font-size:18px">${esc(regUrl())}</div>`;
+  try{$('qr').innerHTML=qrSvg(regUrl())}catch(e){$('qr').innerHTML=`<div style="font-weight:700;word-break:break-all;font-size:18px">${esc(regUrl())}</div>`}
   $('regInfo').textContent='Lien d’inscription : '+regUrl();
 }
 function renderReg(){
@@ -614,19 +662,36 @@ async function pollGuests(){
     if(j.ok){const before=guests.length;guests=j.guests||[];if(guests.length!==before){renderReg();applyCfg()}}}catch(e){}
 }
 setInterval(pollGuests,4000);
-$('bReg').onclick=async()=>{
+async function openReg(){
   try{const r=await api('/api/session',{title:$('fTitle').value,date:frDate($('fDate').value),place:$('fPlace').value});const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.id){toast(j.error==='kv_missing'?'Inscriptions indisponibles : la base PRISCA_KV n’est pas configurée sur Cloudflare.':r.status===401?'Code d’accès incorrect.':'Impossible d’ouvrir les inscriptions.');return}
-    $('fSession').value=j.id;guests=[];saveCfg();showReg();renderReg();show('welcome');toast('Inscriptions ouvertes : le QR code est affiché à l’écran.',5000)}catch(e){toast('Serveur injoignable.')}
-};
+    $('fSession').value=j.id;guests=[];saveCfg();showReg();renderReg();if(!entering){$('dwrap').classList.add('open');show('welcome')}$('drawer').hidden=true;toast('Inscriptions ouvertes : le QR code est affiché à l’écran.',5000);return true}catch(e){toast('Serveur injoignable.')}
+  return false}
+$('bReg').onclick=openReg;
+/* ---------- arrivée : entrer en salle = nouvelle réunion ---------- */
+async function enterRoom(){
+  if(entering||phase!=='doors')return;
+  if(!$('fCode').value){$('drawer').hidden=false;toast('Tapez d’abord le code d’accès, puis cliquez à nouveau sur « Entrer en salle ».',7000);return}
+  entering=true;$('drawer').hidden=true;$('dwrap').classList.add('open');
+  // On garde la séance d'inscription déjà préparée (lien de configuration, invités déjà inscrits) ; sinon on en ouvre une nouvelle.
+  const reg=$('fSession').value?Promise.resolve(true):openReg();
+  await new Promise(r=>setTimeout(r,1500));const ok=await reg;
+  if(ok&&$('fSession').value){showReg();renderReg()}
+  show('welcome');entering=false;
+}
+function goDoors(){$('dwrap').classList.remove('open');show('doors')}
+$('bEnter').onclick=enterRoom;
 /* ---------- divers ---------- */
 function resetMeeting(){simRunning=false;pauseRecog();stopDeepgram();engine=null;listening=false;for(const k in spkMap)delete spkMap[k];finals=[];interim='';cardsSeen=new Set();$('cards').innerHTML='';meetStart=0;pausedMs=0;pauseAt=0;clearInterval(recTimer);pv=null;sending=false;if(cdT){clearInterval(cdT);cdT=null}$('cd').hidden=true;$('recLbl').hidden=true;$('recT').textContent='00:00';$('say').textContent='';$('bListen').textContent='▶ Écouter';chunks=[];rec=null;renderTx()}
-$('bReset').onclick=()=>{resetMeeting();show('welcome');setState('idle','Prête');$('drawer').hidden=true};
-$('bSet').onclick=()=>{$('drawer').hidden=!$('drawer').hidden};$('bClose').onclick=()=>$('drawer').hidden=true;
+$('bReset').onclick=()=>{resetMeeting();$('fSession').value='';guests=[];saveCfg();showReg();renderReg();goDoors();setState('idle','Prête');$('drawer').hidden=true};
+$('bSet').onclick=$('hint').onclick=()=>{$('drawer').hidden=!$('drawer').hidden;updHint()};
+function updHint(){$('hint').hidden=!!$('fCode').value||!$('drawer').hidden}
+$('fCode').addEventListener('input',updHint);$('bClose').onclick=()=>$('drawer').hidden=true;
 document.addEventListener('keydown',e=>{
   const typing=/INPUT|TEXTAREA/.test(document.activeElement?.tagName);
   if(e.key==='Escape'){if(cdT)cancelCountdown();else $('drawer').hidden=true;return}
   if(typing)return;
+  if(phase==='doors'&&(e.code==='Space'||e.key==='Enter')){e.preventDefault();enterRoom();return}
   if(e.code==='Space'){e.preventDefault();toggleListen()}
   else if(e.key==='Enter'){e.preventDefault();endAndWrite()}
   else if(e.key==='s'||e.key==='S'){sendAll()}
@@ -634,8 +699,9 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}
 });
 $('wSub').textContent=$('wSub').textContent;
-showReg();pollGuests();
-if(!people().length||!$('fCode').value)$('drawer').hidden=false;
+show('doors');showReg();pollGuests();
+new MutationObserver(()=>{updHint();if(!$('drawer').hidden&&!$('fCode').value)setTimeout(()=>$('fCode').focus(),60)}).observe($('drawer'),{attributes:true,attributeFilter:['hidden']});updHint();
+if(!$('fCode').value)$('drawer').hidden=false;
 }
 </script>
 </body>

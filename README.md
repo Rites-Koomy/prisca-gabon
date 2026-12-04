@@ -8,7 +8,7 @@ Démo en direct de Prisca, l'assistante de direction IA de Timmy : elle écoute 
 |---|---|---|
 | Anthropic (Claude) | rédiger le compte-rendu | console.anthropic.com → ajouter 10 € de crédit → API Keys |
 | Deepgram | transcrire et distinguer les voix | console.deepgram.com → crédit offert à l'inscription → API Keys (rôle Member minimum) |
-| Resend **ou** Brevo | envoyer les emails | resend.com (domaine timmy.africa à vérifier) ou brevo.com (adresse d'envoi à confirmer) |
+| Resend **ou** Brevo | envoyer les emails | resend.com (domaine prisca-timmy.app à vérifier) ou brevo.com (adresse d'envoi à confirmer) |
 | ElevenLabs (facultatif) | voix naturelle | elevenlabs.io → choisir une voix féminine française → API Keys |
 | Cloudflare | héberger la page | ton compte existant |
 | GitHub | sauvegarder le code | github.com → nouveau dépôt **privé** « prisca » |

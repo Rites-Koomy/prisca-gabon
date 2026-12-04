@@ -20,7 +20,7 @@ preview_id = "prisca-kv-local"
 [vars]
 MODEL = "claude-opus-5-5"
 EFFORT = "low"
-MAIL_FROM = "prisca@timmy.africa"
+MAIL_FROM = "prisca@prisca-timmy.app"
 MAIL_FROM_NAME = "Prisca Biyogo · Timmy"
 
 # Secrets (jamais dans ce fichier) : npx wrangler secret put NOM

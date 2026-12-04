@@ -41,7 +41,7 @@ Routes (`src/worker.js`) :
 
 « code » = en-tête `x-demo-code` égal au secret `DEMO_CODE`.
 
-Points clés du front (`public/index.html`, JS sans dépendance sauf qrcodejs via cdnjs) :
+Points clés du front (`public/index.html`, JS sans dépendance externe ; QR code dessiné en SVG avec `public/assets/qrcode.js`, qrcode-generator MIT, servi localement) :
 - **Sources sonores multiples** : chaque micro coché dans les réglages est ouvert avec `getUserMedia`. Par défaut, mixage en une piste (micros dans la même salle, sinon les mêmes paroles seraient transcrites plusieurs fois). Option « Sources isolées » : `ChannelMergerNode` → Deepgram `multichannel=true` (un canal par source, utile pour une table de mixage multi-pistes ou une visio).
 - **Transcription** : AudioWorklet → PCM 16 bits 16 kHz → WebSocket `wss://api.deepgram.com/v1/listen` (nova-3, `language=fr`, `diarize=true`, résultats intermédiaires). Authentification navigateur : sous-protocole `['bearer', jwt]`. Repli automatique sur `webkitSpeechRecognition` (Chrome, sans distinction des voix) si Deepgram échoue.
 - Pendant que Prisca parle, l'audio envoyé est mis à zéro (sinon elle se transcrit elle-même).
@@ -49,6 +49,7 @@ Points clés du front (`public/index.html`, JS sans dépendance sauf qrcodejs vi
 - **Enregistrement** : `MediaRecorder` sur le mix, téléchargeable en .webm (réglages).
 - **Lien de configuration** : « Copier le lien tout prêt » encode la séance, les participants, le code et l'id d'inscription dans `#cfg=` ; Rites peut tout préparer depuis la France et envoyer le lien à l'opérateur.
 - **Vidéos d'état** : `VID` donne, pour chaque état, une liste de fichiers `/assets/prisca-<nom>.mp4` essayés dans l'ordre (HEAD) ; sinon `prisca.mp4`. Présents : `prisca-accueil` (accueil, parole, conclusion), `prisca-ecoute`, `prisca-redaction` (rédaction et envoi). Ajouter `prisca-parle`, `prisca-envoi` ou `prisca-conclusion` suffit pour qu'ils soient pris. Fondu enchaîné avec léger travelling (scale) entre deux balises `<video>`. Les vidéos sources de Rites sont dans `Medias/` (non déployé) ; les versions en ligne sont réencodées en 720x1280, sans son, et bouclées sans saut (la dernière seconde se fond dans la première). Le halo du cadre et les barres sous la vidéo suivent le niveau sonore.
+- **Arrivée** : vue `vDoors` (portes de la salle dessinées en CSS, titre de la séance sur le linteau, bouton « Entrer en salle », aussi Espace/Entrée). Entrer = ouvrir les portes puis la vue d'accueil avec le QR ; réutilise la séance d'inscription existante (`fSession`) sinon en crée une. « Nouvelle séance » (réglages) efface la séance et revient aux portes. Le panneau de réglages s'ouvre à gauche pour ne jamais masquer le QR. Barre de commandes et roue ⚙ (`#bSet`) dans l'en-tête, atténuées pendant la séance (`body.live`).
 - Raccourcis : Espace écouter/pause · Entrée clore et rédiger · S envoyer · Échap annuler l'envoi · R réglages · F plein écran.
 
 Modèle Claude : `claude-opus-5-5` (variable `MODEL`), `effort: low` pour la vitesse, `fallbacks: "default"` avec la bêta `server-side-fallback-2026-07-01` (repli automatique sans cette option si l'API renvoie 400). Ne descends pas de modèle sans l'accord de Rites.
@@ -62,7 +63,7 @@ Vérifié en local (`wrangler dev` + mock Anthropic + Playwright) : pages, inscr
 2. Appel Anthropic réel (clé, modèle, `output_config.effort`, `fallbacks`).
 3. Envoi réel Resend ou Brevo depuis `MAIL_FROM` (domaine vérifié !).
 4. ElevenLabs : choisir une voix féminine française (`ELEVENLABS_VOICE_ID`), la voix par défaut est anglaise.
-5. Le QR code (qrcodejs chargé depuis cdnjs ; si bloqué, l'URL s'affiche en texte).
+5. Le QR code est généré localement (plus de CDN) ; le panneau de réglages se ferme à l ouverture des inscriptions pour ne pas le masquer.
 
 ## Mise en route (à faire avec Rites)
 
@@ -79,7 +80,7 @@ npx wrangler deploy
 ```
 Ne jamais écrire une clé dans un fichier suivi par git. En local : `.dev.vars` (ignoré par git), modèle dans `.dev.vars.example`.
 
-Domaine : si `timmy.africa` est dans le Cloudflare de Rites, ajouter `prisca.timmy.africa` (Workers → prisca → Settings → Domains & Routes), et vérifier le domaine dans Resend (intégration Cloudflare en un clic) pour envoyer depuis `prisca@timmy.africa`.
+Domaine de la démo : **prisca-timmy.app** (Rites n'a pas accès au DNS de timmy.africa). Le Worker y est rattaché comme domaine personnalisé (Workers → prisca → Settings → Domains & Routes → Add → Custom domain). Les emails partent de `prisca@prisca-timmy.app` (variable `MAIL_FROM`) via Resend, domaine vérifié par l'intégration Cloudflare en un clic. Les liens d'inscription (QR code) utilisent l'adresse de la page ouverte : ouvrir la démo sur https://prisca-timmy.app pour que le QR pointe vers ce domaine.
 
 Git : dépôt **privé** sur GitHub (`prisca`), puis éventuellement Cloudflare Workers Builds (Workers → prisca → Settings → Builds → connecter le dépôt) pour déployer à chaque push.
 
