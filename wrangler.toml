@@ -29,3 +29,13 @@ MAIL_FROM_NAME = "Prisca Biyogo · Timmy"
 #   RESEND_API_KEY  ou  BREVO_API_KEY  envoi des emails
 #   DEEPGRAM_API_KEY    (recommandé)   transcription + distinction des voix
 #   ELEVENLABS_API_KEY  (facultatif)   voix naturelle ; ELEVENLABS_VOICE_ID pour choisir la voix
+
+# Micros relais : une « salle » temps réel (Durable Object) relaie le texte des téléphones vers la page principale.
+# Inclus dans l'offre gratuite de Cloudflare (classe SQLite). Créé automatiquement au déploiement.
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "RelayRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RelayRoom"]

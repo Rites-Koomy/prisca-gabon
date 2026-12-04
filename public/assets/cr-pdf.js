@@ -1,6 +1,7 @@
 // Compte-rendu de séance en PDF (aux couleurs de Timmy), généré dans le navigateur avec jsPDF + jspdf-autotable (servis localement).
 // window.crPdf(o, meta) -> Promise<jsPDF>   o = compte-rendu parsé (titre, synthese, decisions, arbitrages, actions, suspens, prochaine)
-// meta = { title, date, place, people:[{name,org,email}], meetMs, sim }
+// meta = { title, date, place, people:[{civ,name,org,email}], meetMs, sim, brand }
+// brand = { orgName, orgAddr, orgContact, orgLogo (dataURL png/jpeg), timSite, timMail, timTel } : en-tête de l'organisateur, pied de page Timmy.
 (function () {
   const G = [0, 133, 90], INK = [15, 26, 20], MUTE = [85, 99, 90], DARK = [4, 17, 12], YEL = [252, 209, 22];
   // Les polices standard du PDF ne couvrent que le jeu WinAnsi : on remplace les quelques caractères typographiques hors de ce jeu.
@@ -21,16 +22,58 @@
     } catch (e) { logoCache = false; }
     return logoCache;
   }
+  const imgCache = {};
+  async function imgInfo(url) {
+    if (!url) return null;
+    if (imgCache[url] !== undefined) return imgCache[url];
+    try {
+      const img = await new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = url; });
+      imgCache[url] = { ratio: img.naturalWidth / img.naturalHeight, fmt: /^data:image\/jpe?g/i.test(url) ? "JPEG" : "PNG" };
+    } catch (e) { imgCache[url] = null; }
+    return imgCache[url];
+  }
   const mmss = (ms) => { const s = Math.round((ms || 0) / 1000); return s >= 60 ? Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") : s + " s"; };
 
   window.crPdf = async function (o, meta) {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
-    const W = 210, M = 18, CW = W - 2 * M, BOTTOM = 297 - 20;
+    const B = meta.brand || {};
+    const FH = 25; // hauteur du bandeau Timmy en pied de page
+    const W = 210, M = 18, CW = W - 2 * M, BOTTOM = 297 - FH - 9;
     let y = 0;
     const lg = await logo();
+    const orgLg = await imgInfo(B.orgLogo);
 
-    // En-tête
+    if (B.orgName || orgLg) {
+      // En-tête de l'organisateur (papier à en-tête) : logo, nom, adresse, contact
+      const top = 12; let x = M, bottom = top;
+      if (orgLg) {
+        let h = 22, w = h * orgLg.ratio; if (w > 52) { w = 52; h = w / orgLg.ratio; }
+        doc.addImage(B.orgLogo, orgLg.fmt, M, top, w, h); x = M + w + 6; bottom = top + h;
+      }
+      const tw = W - M - 58 - x; let ty = top + 4.5;
+      if (B.orgName) {
+        doc.setFont("helvetica", "bold"); doc.setFontSize(12.5); doc.setTextColor(...INK);
+        const nl = doc.splitTextToSize(safe(B.orgName), tw); doc.text(nl, x, ty); ty += nl.length * 5.2;
+      }
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8.6); doc.setTextColor(...MUTE);
+      for (const part of [B.orgAddr, B.orgContact]) {
+        if (!part) continue;
+        const ll = doc.splitTextToSize(safe(String(part).replace(/\s*\n\s*/g, "\n")), tw);
+        doc.text(ll, x, ty); ty += ll.length * 3.9;
+      }
+      bottom = Math.max(bottom, ty - 2);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...G);
+      doc.text("COMPTE-RENDU DE SÉANCE", W - M, top + 4.5, { align: "right" });
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8.3); doc.setTextColor(...MUTE);
+      doc.text("Rédigé par Prisca Biyogo", W - M, top + 9.5, { align: "right" });
+      doc.text("secrétaire de séance", W - M, top + 13.4, { align: "right" });
+      const ry = Math.max(bottom, top + 16) + 5;
+      doc.setFillColor(...G); doc.rect(M, ry, CW, 1.1, "F");
+      doc.setFillColor(...YEL); doc.rect(M, ry + 1.1, CW, 0.6, "F");
+      y = ry + 13;
+    } else {
+    // En-tête (sans organisateur renseigné) : bandeau Timmy
     doc.setFillColor(...DARK); doc.rect(0, 0, W, 34, "F");
     doc.setFillColor(...G); doc.rect(0, 34, W, 1.6, "F");
     doc.setFillColor(...YEL); doc.rect(0, 35.6, W, 0.8, "F");
@@ -41,6 +84,7 @@
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(180, 210, 195);
     doc.text("Rédigé par Prisca Biyogo, secrétaire de séance", W - M, 21, { align: "right" });
     y = 48;
+    }
 
     // Titre et informations
     doc.setTextColor(...INK); doc.setFont("helvetica", "bold"); doc.setFontSize(19);
@@ -53,7 +97,7 @@
     if (meta.sim) { y += 4; doc.setTextColor(168, 116, 0); doc.setFont("helvetica", "bold"); doc.text("Document de répétition (simulation) : le contenu n'est pas issu d'une vraie réunion.", M, y); }
     y += 6;
 
-    const need = (h) => { if (y + h > BOTTOM) { doc.addPage(); y = 22; } };
+    const need = (h) => { if (y + h > BOTTOM) { doc.addPage(); y = 20; } };
     const section = (t) => {
       need(16); y += 4;
       doc.setFont("helvetica", "bold"); doc.setFontSize(12.5); doc.setTextColor(...G); doc.text(safe(t), M, y);
@@ -84,7 +128,7 @@
     };
     const table = (head, body, widths, extra = {}) => {
       doc.autoTable({
-        startY: y, head: [head.map(safe)], body: body.map((r) => r.map(safe)), margin: { left: M, right: M, bottom: 22 },
+        startY: y, head: [head.map(safe)], body: body.map((r) => r.map(safe)), margin: { left: M, right: M, bottom: FH + 10, top: 20 },
         styles: { font: "helvetica", fontSize: 9.5, textColor: INK, cellPadding: 2.4, lineColor: [213, 221, 215], lineWidth: { bottom: 0.25 } },
         headStyles: { fillColor: G, textColor: 255, fontStyle: "bold", lineWidth: 0 },
         alternateRowStyles: { fillColor: [246, 249, 247] },
@@ -115,7 +159,7 @@
     }
     if (people.length) {
       section("Participants");
-      doc.setFontSize(9.5); para(people.map((p) => p.name + (p.org ? " (" + p.org + ")" : "")).join(", ") + ".", { size: 9.5 });
+      doc.setFontSize(9.5); para(people.map((p) => (p.civ ? p.civ + " " : "") + p.name + (p.org ? " (" + p.org + ")" : "")).join(", ") + ".", { size: 9.5 });
     }
 
     // Signature
@@ -124,14 +168,39 @@
     doc.setFont("helvetica", "bold"); doc.text("Prisca Biyogo", M, y); y += 5;
     doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...MUTE); doc.text("Office Manager & Secrétaire de séance · Timmy", M, y);
 
-    // Pied de page
+    // Pied de page : bandeau Timmy (logo, présentation de Prisca, contacts, QR code vers le site) sur chaque page
+    const site = String(B.timSite || "timmy.africa/workers/prisca-biyogo").trim();
+    const siteUrl = /^https?:\/\//i.test(site) ? site : "https://" + site;
+    const contacts = [site.replace(/^https?:\/\//i, "").replace(/\/$/, ""), B.timMail, B.timTel].filter(Boolean).map((x) => safe(String(x).trim())).join("   ·   ");
+    let qr = null;
+    try { if (window.qrcode) { qr = window.qrcode(0, "M"); qr.addData(siteUrl); qr.make(); } } catch (e) { qr = null; }
     const n = doc.getNumberOfPages();
     for (let i = 1; i <= n; i++) {
       doc.setPage(i);
-      doc.setDrawColor(...G); doc.setLineWidth(0.4); doc.line(M, 297 - 13, W - M, 297 - 13);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...MUTE);
-      doc.text(safe("Timmy · Compte-rendu rédigé par Prisca Biyogo" + (meta.date ? " · " + meta.date : "")), M, 297 - 8.5);
-      doc.text("Page " + i + " / " + n, W - M, 297 - 8.5, { align: "right" });
+      const fy = 297 - FH;
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...MUTE);
+      doc.text("Page " + i + " / " + n, W - M, fy - 3.5, { align: "right" });
+      if (meta.date || meta.title) doc.text(safe((o.titre || meta.title || "") + (meta.date ? " · " + meta.date : "")).slice(0, 110), M, fy - 3.5);
+      doc.setFillColor(...DARK); doc.rect(0, fy, W, FH, "F");
+      doc.setFillColor(...G); doc.rect(0, fy, W, 1, "F");
+      doc.setFillColor(...YEL); doc.rect(0, fy + 1, W, 0.5, "F");
+      const qs = 17, qx = W - M - qs, qy = fy + (FH - qs) / 2 + 0.4;
+      let tx = M;
+      if (lg) { doc.addImage(lg.url, "PNG", M, fy + 6, 5.6 * lg.ratio, 5.6); tx = M + 5.6 * lg.ratio + 6; }
+      const tw = qx - 5 - tx;
+      doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(9);
+      doc.text(doc.splitTextToSize("Rédigé en direct par Prisca Biyogo, assistante de direction IA de Timmy.", tw)[0], tx, fy + 8);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(190, 214, 201);
+      doc.text(doc.splitTextToSize("Elle écoute vos réunions, rédige le compte-rendu et l'envoie à chaque participant. Recrutez-la pour votre entreprise.", tw).slice(0, 2), tx, fy + 12.4);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(8.4); doc.setTextColor(...YEL);
+      doc.text(doc.splitTextToSize(contacts, tw)[0], tx, fy + 21);
+      if (qr) {
+        const k = qr.getModuleCount(), q = 1, cell = (qs - 2 * q) / k;
+        doc.setFillColor(255, 255, 255); doc.roundedRect(qx, qy, qs, qs, 1, 1, "F");
+        doc.setFillColor(...DARK);
+        for (let r = 0; r < k; r++) for (let c = 0; c < k; c++) if (qr.isDark(r, c)) doc.rect(qx + q + c * cell, qy + q + r * cell, cell + 0.02, cell + 0.02, "F");
+      }
+      doc.link(qx, qy, qs, qs, { url: siteUrl }); doc.link(tx, fy + 17.5, tw, 5, { url: siteUrl });
     }
     doc.setProperties({ title: safe("Compte-rendu - " + (o.titre || meta.title || "Séance")), author: "Prisca Biyogo (Timmy)", creator: "Prisca Biyogo" });
     return doc;

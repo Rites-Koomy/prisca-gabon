@@ -2,6 +2,8 @@
 // Cloudflare Worker : sert la page (dossier public/) et les routes /api/*.
 // Les clés restent ici, côté serveur (secrets Cloudflare), jamais dans le navigateur.
 
+import { DurableObject } from "cloudflare:workers";
+
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
@@ -28,6 +30,9 @@ export default {
       // ---- Routes publiques (formulaire d'inscription des invités) ----
       if (p === "/api/session-info" && req.method === "GET") return sessionInfo(url, env);
       if (p === "/api/guests" && req.method === "POST") return registerGuest(req, env);
+      // ---- Micros relais (téléphones posés dans la salle) : la page /relais n'a que l'identifiant de salle ----
+      if (p === "/api/relay/ws") return relaySocket(req, url, env);
+      if (p === "/api/relay/token" && req.method === "POST") return relayToken(req, env);
 
       // ---- Routes opérateur (code d'accès) ----
       if (!authorized(req, env)) return json({ ok: false, error: "code" }, 401);
@@ -40,6 +45,9 @@ export default {
       if (p === "/api/stt-token" && req.method === "POST") return sttToken(env);
       if (p === "/api/history" && req.method === "POST") return saveHistory(req, env);
       if (p === "/api/history" && req.method === "GET") return getHistory(url, env);
+      if (p === "/api/relay-room" && req.method === "POST") return createRelayRoom(env);
+      if (p === "/api/brand" && req.method === "GET") return getBrand(env);
+      if (p === "/api/brand" && req.method === "POST") return saveBrand(req, env);
       return json({ ok: false, error: "not_found" }, 404);
     } catch (e) {
       return json({ ok: false, error: String(e.message || e) }, 500);
@@ -59,6 +67,7 @@ function status(env) {
     voice: !!env.ELEVENLABS_API_KEY,
     stt: env.DEEPGRAM_API_KEY ? "Deepgram" : null,
     guests: !!env.PRISCA_KV,
+    relay: !!env.RELAY,
   });
 }
 
@@ -93,7 +102,8 @@ async function registerGuest(req, env) {
   const id = String(b.session || "").toLowerCase();
   if (!id || !(await env.PRISCA_KV.get(`s:${id}`))) return json({ ok: false, error: "session" }, 404);
   const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
-  const g = { prenom: clean(b.prenom, 60), nom: clean(b.nom, 60), email: clean(b.email, 120).toLowerCase(), entreprise: clean(b.entreprise, 100), fonction: clean(b.fonction, 80), at: Date.now() };
+  const civ = ["M.", "Mme"].includes(b.civ) ? b.civ : "";
+  const g = { civ, prenom: clean(b.prenom, 60), nom: clean(b.nom, 60), email: clean(b.email, 120).toLowerCase(), entreprise: clean(b.entreprise, 100), fonction: clean(b.fonction, 80), at: Date.now() };
   if (!g.prenom || !g.nom || !EMAIL_RX.test(g.email)) return json({ ok: false, error: "champs" }, 400);
   await env.PRISCA_KV.put(`g:${id}:${g.email}`, JSON.stringify(g), { expirationTtl: 60 * 60 * 24 * 3 });
   return json({ ok: true });
@@ -284,7 +294,7 @@ async function saveHistory(req, env) {
   const id = String(b.id || "").replace(/[^a-z0-9-]/gi, "").slice(0, 40);
   if (!id) return json({ ok: false, error: "id" }, 400);
   const people = (Array.isArray(b.participants) ? b.participants : []).slice(0, 300).map((x) => ({
-    name: String(x.name || "").slice(0, 120), email: String(x.email || "").slice(0, 160), org: String(x.org || "").slice(0, 120),
+    civ: ["M.", "Mme"].includes(x.civ) ? x.civ : "", name: String(x.name || "").slice(0, 120), email: String(x.email || "").slice(0, 160), org: String(x.org || "").slice(0, 120),
   }));
   const rec = {
     id, title: String(b.title || "Séance").slice(0, 160), date: String(b.date || "").slice(0, 60), place: String(b.place || "").slice(0, 80),
@@ -314,4 +324,109 @@ async function getHistory(url, env) {
   } while (cursor && items.length < 500);
   items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
   return json({ ok: true, items: items.slice(0, 100) });
+}
+
+// ------------------------------------------------------------------ micros relais
+// Des téléphones posés dans la salle ouvrent /relais?r=<salle>. Chacun transcrit son son (Deepgram, jeton temporaire)
+// et envoie le texte à une « salle » Durable Object, qui le relaie en direct à la page principale (rôle host).
+// Le son ne transite pas par la page principale : seul le texte arrive, ce qui ménage la connexion de la salle.
+const RELAY_TTL = 60 * 60 * 24 * 2;
+const roomId = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16);
+
+async function createRelayRoom(env) {
+  if (!env.RELAY) return json({ ok: false, error: "relay_missing" }, 501);
+  if (!env.PRISCA_KV) return json({ ok: false, error: "kv_missing" }, 501);
+  const room = sid() + sid();
+  await env.PRISCA_KV.put(`relay:${room}`, "1", { expirationTtl: RELAY_TTL });
+  return json({ ok: true, room });
+}
+
+async function roomOk(env, room) {
+  return !!(room && env.PRISCA_KV && (await env.PRISCA_KV.get(`relay:${room}`)));
+}
+
+async function relaySocket(req, url, env) {
+  if (!env.RELAY) return json({ ok: false, error: "relay_missing" }, 501);
+  if (req.headers.get("upgrade") !== "websocket") return json({ ok: false, error: "websocket" }, 426);
+  const room = roomId(url.searchParams.get("room"));
+  const role = url.searchParams.get("role") === "host" ? "host" : "mic";
+  // Les WebSockets ne portent pas d'en-tête : le code opérateur passe dans l'adresse pour la page principale.
+  if (role === "host" && env.DEMO_CODE && url.searchParams.get("code") !== env.DEMO_CODE) return json({ ok: false, error: "code" }, 401);
+  if (!(await roomOk(env, room))) return json({ ok: false, error: "room" }, 404);
+  return env.RELAY.get(env.RELAY.idFromName(room)).fetch(req);
+}
+
+async function relayToken(req, env) {
+  const b = await readJson(req, 2000);
+  if (!(await roomOk(env, roomId(b.room)))) return json({ ok: false, error: "room" }, 404);
+  return sttToken(env);
+}
+
+export class RelayRoom extends DurableObject {
+  async fetch(req) {
+    const url = new URL(req.url);
+    const role = url.searchParams.get("role") === "host" ? "host" : "mic";
+    const id = String(url.searchParams.get("id") || crypto.randomUUID()).replace(/[^a-z0-9-]/gi, "").slice(0, 40);
+    const [client, server] = Object.values(new WebSocketPair());
+    let n = 0;
+    if (role === "mic") {
+      const ids = (await this.ctx.storage.get("ids")) || [];
+      if (!ids.includes(id)) { ids.push(id); await this.ctx.storage.put("ids", ids); }
+      n = ids.indexOf(id) + 1;
+    }
+    this.ctx.acceptWebSocket(server, [role]);
+    server.serializeAttachment({ role, id, n });
+    if (role === "mic") {
+      const st = (await this.ctx.storage.get("state")) || { on: false };
+      server.send(JSON.stringify({ type: "hello", n, on: !!st.on }));
+      this.toHosts({ type: "join", id, n });
+    } else {
+      server.send(JSON.stringify({ type: "list", mics: this.mics() }));
+    }
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  mics() {
+    return this.ctx.getWebSockets("mic").map((w) => { const a = w.deserializeAttachment() || {}; return { id: a.id, n: a.n }; });
+  }
+  toHosts(m) { const s = JSON.stringify(m); for (const w of this.ctx.getWebSockets("host")) { try { w.send(s); } catch (e) {} } }
+  toMics(m) { const s = JSON.stringify(m); for (const w of this.ctx.getWebSockets("mic")) { try { w.send(s); } catch (e) {} } }
+  async webSocketMessage(ws, msg) {
+    if (typeof msg !== "string" || msg.length > 20000) return;
+    let m; try { m = JSON.parse(msg); } catch (e) { return; }
+    const a = ws.deserializeAttachment() || {};
+    if (a.role === "mic") {
+      if (!["lvl", "fin", "st"].includes(m.type)) return;
+      this.toHosts({ ...m, id: a.id, n: a.n });
+    } else if (m.type === "state") {
+      const st = { on: !!m.on };
+      await this.ctx.storage.put("state", st);
+      this.toMics({ type: "state", ...st });
+    }
+  }
+  async webSocketClose(ws, code) {
+    const a = ws.deserializeAttachment() || {};
+    if (a.role === "mic") this.toHosts({ type: "leave", id: a.id, n: a.n });
+    try { ws.close(code === 1005 ? 1000 : code, "bye"); } catch (e) {}
+  }
+  async webSocketError(ws) { await this.webSocketClose(ws, 1011); }
+}
+
+// ------------------------------------------------------------------ mise en forme du compte-rendu (en-tête organisateur, pied de page Timmy)
+// Partagée entre les ordinateurs (Mac de préparation, ordinateur de la salle) : une seule fiche, clé « brand ».
+async function getBrand(env) {
+  if (!env.PRISCA_KV) return json({ ok: false, error: "kv_missing" }, 501);
+  return json({ ok: true, brand: (await env.PRISCA_KV.get("brand", "json")) || null });
+}
+async function saveBrand(req, env) {
+  if (!env.PRISCA_KV) return json({ ok: false, error: "kv_missing" }, 501);
+  const b = await readJson(req, 500_000);
+  const t = (v, n) => String(v || "").replace(/[\u0000-\u0009\u000b-\u001f<>]/g, "").trim().slice(0, n);
+  const logo = String(b.orgLogo || "");
+  if (logo && (!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo) || logo.length > 420_000)) return json({ ok: false, error: "logo" }, 400);
+  const brand = {
+    orgName: t(b.orgName, 120), orgAddr: t(b.orgAddr, 240), orgContact: t(b.orgContact, 240), orgLogo: logo,
+    timSite: t(b.timSite, 120), timMail: t(b.timMail, 120), timTel: t(b.timTel, 60), ts: Date.now(),
+  };
+  await env.PRISCA_KV.put("brand", JSON.stringify(brand));
+  return json({ ok: true, ts: brand.ts });
 }

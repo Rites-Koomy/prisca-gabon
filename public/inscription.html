@@ -21,6 +21,7 @@ main{padding:22px 20px 40px;max-width:520px;margin:0 auto}
 label{display:block;font-weight:600;font-size:14px;margin:14px 0 5px}
 input{width:100%;font:17px Figtree,system-ui,sans-serif;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
 input:focus{outline:2px solid var(--g);outline-offset:1px}
+.civ{display:flex;gap:10px}.civ label{flex:1;margin:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:17px;cursor:pointer}.civ label:has(input:checked){border-color:var(--g);background:#e6f3ec;color:#00664a;outline:2px solid var(--g)}.civ input{width:auto;accent-color:var(--g)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 button{margin-top:22px;width:100%;font:700 18px Figtree,sans-serif;padding:16px;border:0;border-radius:14px;background:var(--g);color:#fff;cursor:pointer}
 button:disabled{opacity:.6}
@@ -39,6 +40,8 @@ button:disabled{opacity:.6}
 </header>
 <main>
   <form id="f" novalidate>
+    <label id="civL">Civilité</label>
+    <div class="civ" role="radiogroup" aria-labelledby="civL"><label><input type="radio" name="civ" value="M."> Monsieur</label><label><input type="radio" name="civ" value="Mme"> Madame</label></div>
     <div class="two">
       <div><label for="prenom">Prénom</label><input id="prenom" autocomplete="given-name" required></div>
       <div><label for="nom">Nom</label><input id="nom" autocomplete="family-name" required></div>
@@ -62,12 +65,14 @@ fetch('/api/session-info?s='+encodeURIComponent(s)).then(r=>r.json()).then(j=>{
 }).catch(()=>{});
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();$('err').hidden=true;
-  const d={session:s,prenom:$('prenom').value.trim(),nom:$('nom').value.trim(),entreprise:$('entreprise').value.trim(),fonction:$('fonction').value.trim(),email:$('email').value.trim()};
+  const civ=(document.querySelector('input[name=civ]:checked')||{}).value||'';
+  const d={session:s,civ,prenom:$('prenom').value.trim(),nom:$('nom').value.trim(),entreprise:$('entreprise').value.trim(),fonction:$('fonction').value.trim(),email:$('email').value.trim()};
+  if(!d.civ){$('err').textContent='Merci de choisir la civilité (Monsieur ou Madame).';$('err').hidden=false;return}
   if(!d.prenom||!d.nom||!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(d.email)){$('err').textContent='Merci d’indiquer prénom, nom et un email valide.';$('err').hidden=false;return}
   $('b').disabled=true;$('b').textContent='Envoi…';
   try{const r=await fetch('/api/guests',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.ok)throw new Error(j.error==='session'?"Ce lien d'inscription n'est plus valable.":'Inscription impossible, réessayez.');
-    $('f').hidden=true;$('ok').hidden=false;$('okT').textContent='Merci '+d.prenom;
+    $('f').hidden=true;$('ok').hidden=false;$('okT').textContent='Merci '+(d.civ==='Mme'?'Madame ':'Monsieur ')+d.nom;
   }catch(err){$('err').textContent=err.message;$('err').hidden=false;$('b').disabled=false;$('b').textContent="Je m'inscris"}
 });
 }

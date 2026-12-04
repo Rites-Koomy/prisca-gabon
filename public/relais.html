@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04110c">
+<title>Micro relais · Prisca Biyogo</title>
+<link rel="icon" href="/assets/timmy-icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#00a86b;--y:#fcd116;--ink:#fff;--mute:#a9c7b7}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:16px/1.5 Figtree,system-ui,sans-serif;color:var(--ink);background:#04110c;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 18px) 20px calc(env(safe-area-inset-bottom,0px) + 18px);-webkit-user-select:none;user-select:none}
+.hd{display:flex;align-items:center;justify-content:space-between}
+.hd img.logo{height:20px}
+.av{width:46px;height:46px;border-radius:50%;object-fit:cover;object-position:50% 8%;box-shadow:0 0 0 2px var(--y)}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px}
+.num{font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.num b{display:block;font-size:64px;line-height:1;color:var(--y);letter-spacing:0;margin-top:6px}
+#go{width:230px;height:230px;border-radius:50%;border:0;background:var(--g);color:#fff;font:800 22px/1.2 Figtree,sans-serif;cursor:pointer;box-shadow:0 0 0 10px rgba(0,168,107,.18),0 12px 40px rgba(0,0,0,.4);padding:20px}
+#go.rec{background:#c62828;box-shadow:0 0 0 calc(10px + var(--lv,0)*40px) rgba(198,40,40,.22),0 12px 40px rgba(0,0,0,.4)}
+#go:disabled{opacity:.5}
+.st{font-size:20px;font-weight:700;min-height:1.5em}
+.st.ok{color:#5fe0a8}.st.wait{color:var(--y)}.st.ko{color:#ff8a80}
+.bar{width:80%;max-width:320px;height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--g),var(--y));transition:width .12s}
+.note{font-size:14px;color:var(--mute);max-width:340px}
+.last{font-size:14px;color:#d8e6de;max-width:340px;min-height:2.6em;font-style:italic;opacity:.85;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#stop{background:none;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:10px;padding:8px 16px;font:600 14px Figtree,sans-serif}
+</style>
+</head>
+<body>
+<div class="hd"><img class="av" src="/assets/prisca-poster.jpg" alt=""><img class="logo" src="/assets/timmy-logo-blanc.png" alt="Timmy"></div>
+<main>
+  <div class="num">Micro relais<b id="num">…</b></div>
+  <button id="go" disabled>Lancer l'enregistrement</button>
+  <div class="bar"><i id="lvl"></i></div>
+  <div class="st" id="st">Connexion…</div>
+  <div class="last" id="last"></div>
+  <p class="note" id="note">Posez ce téléphone à plat, micro vers la salle. Laissez cette page ouverte : l'écran restera allumé.</p>
+  <button id="stop" hidden>Arrêter ce micro</button>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const room=(new URLSearchParams(location.search).get('r')||'').replace(/[^a-z0-9]/gi,'');
+let myId='';try{myId=localStorage.getItem('pr_relay_id')||'';if(!myId){myId=(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2));localStorage.setItem('pr_relay_id',myId)}}catch(e){myId=String(Math.random()).slice(2)}
+let ws=null,wsTry=0,on=false,recording=false,actx=null,stream=null,node=null,an=null,dg=null,dgTry=0,dgKeep=null,lvTimer=null,wake=null,lastLv=0;
+function st(t,c){$('st').textContent=t;$('st').className='st '+(c||'')}
+function send(m){try{ws&&ws.readyState===1&&ws.send(JSON.stringify(m))}catch(e){}}
+function paint(){if(!recording)return;if(!dg)st('Transcription en connexion…','wait');else st(on?'Prisca écoute ce micro':'Prêt : en attente de l\u2019écoute de Prisca',on?'ok':'wait')}
+
+/* lien avec la salle (page principale de Prisca) */
+function connect(){
+  if(!room){st('Lien incomplet : rescannez le QR code des réglages de Prisca.','ko');return}
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/relay/ws?role=mic&room='+encodeURIComponent(room)+'&id='+encodeURIComponent(myId));
+  let opened=false;
+  ws.onopen=()=>{opened=true;wsTry=0};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(m.type==='hello'){$('num').textContent=m.n;on=!!m.on;$('go').disabled=false;if(!recording)st('Prêt','');else{paint();send({type:'st',s:'rec'})}}
+    if(m.type==='state'){on=!!m.on;paint()}};
+  ws.onclose=()=>{ws=null;if(!opened&&wsTry>=2){st('Ce QR code n’est plus valable : demandez le nouveau QR code.','ko')}
+    else st('Connexion perdue, nouvel essai…','ko');setTimeout(connect,Math.min(15000,1000*2**wsTry++))};
+}
+
+/* son → PCM 16 bits → Deepgram ; le texte part vers la salle */
+const WORKLET=`class P extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0}process(ins){const i=ins[0];if(!i||!i.length)return true;const c=i[0],o=new Int16Array(c.length);for(let s=0;s<c.length;s++){let v=c[s];v=v<-1?-1:v>1?1:v;o[s]=v<0?v*32768:v*32767}this.b.push(o);this.n+=c.length;if(this.n>=sampleRate/10){const t=new Int16Array(this.n);let p=0;for(const x of this.b){t.set(x,p);p+=x.length}this.port.postMessage(t.buffer,[t.buffer]);this.b=[];this.n=0}return true}}registerProcessor('pcm',P)`;
+async function startAudio(){
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  try{actx=new AudioContext({sampleRate:16000})}catch(e){actx=new AudioContext()}
+  try{actx.state==='suspended'&&await actx.resume()}catch(e){}
+  const src=actx.createMediaStreamSource(stream);
+  an=actx.createAnalyser();an.fftSize=512;src.connect(an);
+  await actx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET],{type:'application/javascript'})));
+  node=new AudioWorkletNode(actx,'pcm');src.connect(node);const z=actx.createGain();z.gain.value=0;node.connect(z).connect(actx.destination);
+  node.port.onmessage=e=>{if(on&&dg&&dg.readyState===1)dg.send(e.data)};
+  const buf=new Float32Array(512);
+  lvTimer=setInterval(()=>{an.getFloatTimeDomainData(buf);let s=0;for(const v of buf)s+=v*v;const lv=Math.min(1,Math.sqrt(s/buf.length)*5);lastLv=Math.max(lv,lastLv*.6);$('lvl').style.width=(lastLv*100).toFixed(0)+'%';$('go').style.setProperty('--lv',lastLv.toFixed(2))},120);
+}
+async function startDG(){
+  if(!recording)return;
+  let tok=null;try{const r=await fetch('/api/relay/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room})});const j=await r.json().catch(()=>({}));
+    if(r.status===404&&j.error==='room'){st('Ce QR code n’est plus valable : demandez le nouveau QR code.','ko');return}
+    if(r.status===404&&j.error==='no_stt'){st('Transcription indisponible (clé Deepgram absente).','ko');send({type:'st',s:'err',msg:'no_stt'});return}
+    tok=j.token}catch(e){}
+  if(!tok){retryDG();return}
+  const q=new URLSearchParams({model:'nova-3',language:'fr',diarize:'true',punctuate:'true',smart_format:'true',endpointing:'400',encoding:'linear16',sample_rate:String(actx.sampleRate),channels:'1'});
+  let w;try{w=new WebSocket('wss://api.deepgram.com/v1/listen?'+q,['bearer',tok])}catch(e){retryDG();return}
+  w.binaryType='arraybuffer';
+  w.onopen=()=>{dg=w;dgTry=0;clearInterval(dgKeep);dgKeep=setInterval(()=>{try{w.readyState===1&&w.send(JSON.stringify({type:'KeepAlive'}))}catch(e){}},5000);paint();send({type:'st',s:'rec'})};
+  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type!=='Results'||!m.is_final)return;
+    const alt=m.channel&&m.channel.alternatives&&m.channel.alternatives[0];if(!alt||!alt.transcript)return;
+    const segs=[];let cur=null;for(const x of (alt.words||[])){const k=x.speaker??0;if(!cur||cur.spk!==k){cur={spk:k,t:'',c:0,n:0};segs.push(cur)}cur.t+=(cur.t?' ':'')+(x.punctuated_word||x.word);cur.c+=x.confidence||0;cur.n++}
+    if(!segs.length)segs.push({spk:0,t:alt.transcript,c:alt.confidence||0,n:1});
+    send({type:'fin',segs:segs.map(s=>({spk:s.spk,t:s.t.slice(0,2000),c:+(s.c/(s.n||1)).toFixed(3)}))});$('last').textContent='« '+alt.transcript+' »'};
+  w.onclose=()=>{if(dg===w){dg=null;clearInterval(dgKeep)}if(recording)retryDG()};
+}
+function retryDG(){if(!recording)return;dg=null;st('Transcription en reconnexion…','wait');setTimeout(startDG,Math.min(10000,800*2**dgTry++))}
+
+/* écran toujours allumé (rappel à chaque retour sur la page) */
+async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen')}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(recording)keepAwake();try{actx&&actx.state==='suspended'&&actx.resume()}catch(e){}}});
+
+$('go').onclick=async()=>{
+  if(recording)return;$('go').disabled=true;st('Autorisation du micro…','wait');
+  try{await startAudio()}catch(e){st('Micro refusé : autorisez le micro pour cette page, puis rechargez-la.','ko');$('go').disabled=false;return}
+  recording=true;keepAwake();$('go').disabled=false;$('go').classList.add('rec');$('go').textContent='Enregistrement en cours';$('stop').hidden=false;
+  if(!('wakeLock' in navigator))$('note').textContent='Ce téléphone ne peut pas forcer l’écran allumé : réglez la mise en veille sur « jamais » et laissez cette page ouverte.';
+  startDG();
+};
+$('stop').onclick=()=>{recording=false;send({type:'st',s:'stop'});try{dg&&dg.send(JSON.stringify({type:'CloseStream'}))}catch(e){}try{dg&&dg.close()}catch(e){}dg=null;clearInterval(dgKeep);clearInterval(lvTimer);try{stream.getTracks().forEach(t=>t.stop())}catch(e){}try{actx.close()}catch(e){}try{wake&&wake.release()}catch(e){}
+  $('go').classList.remove('rec');$('go').textContent='Lancer l\'enregistrement';$('go').disabled=false;$('stop').hidden=true;$('lvl').style.width='0';st('Micro arrêté','')};
+setInterval(()=>{if(recording)send({type:'lvl',v:+lastLv.toFixed(2),on:!!(dg&&dg.readyState===1)})},600);
+connect();
+}
+</script>
+</body>
+</html>
