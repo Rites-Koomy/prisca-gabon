@@ -321,7 +321,7 @@ body.live .top .gear{opacity:.3}body.live .top .gear:hover{opacity:1}
   <h3>Plan B</h3>
   <div class="row"><button id="bSim" type="button">Simulation (réunion d'exemple)</button><button id="bPaste" type="button">Coller une transcription</button></div>
   <textarea id="fPaste" rows="5" hidden placeholder="Collez ici le texte de la réunion, puis Entrée sur la page (ou « Clore et rédiger »)."></textarea>
-  <div class="row"><button id="bAudio" type="button" disabled>Télécharger l'enregistrement audio</button><button id="bReset" type="button">Nouvelle séance</button></div>
+  <div class="row"><button id="bAudio" type="button" disabled>Télécharger l'enregistrement audio</button><button id="bReset" type="button">Nouvelle séance</button><button id="bResume" class="pri" type="button" hidden>Reprendre la séance interrompue</button></div>
   <div class="row"><button id="bPdf" type="button" disabled>Télécharger le compte-rendu (PDF)</button><button id="bDocx" type="button" disabled>Télécharger en Word</button></div>
   <h3>Historique des séances</h3>
   <p class="note">Chaque compte-rendu rédigé est archivé ici (titre, date, participants, compte-rendu), consultable depuis n'importe quel ordinateur avec le code.</p>
@@ -410,7 +410,7 @@ async function openMic(){
   listSources();
   return true;
 }
-function startRecording(){if(!recStream||rec)return;try{chunks=[];rec=new MediaRecorder(recStream);rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{audioBlob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});$('bAudio').disabled=false};rec.start(5000)}catch(e){}}
+function startRecording(){if(!recStream||rec)return;try{chunks=[];rec=new MediaRecorder(recStream,{audioBitsPerSecond:32000});rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{audioBlob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});$('bAudio').disabled=false};rec.start(5000)}catch(e){}}
 function stopRecording(){try{if(rec&&rec.state!=='inactive')rec.stop()}catch(e){}}
 $('bAudio').onclick=()=>{if(!audioBlob)return;const a=document.createElement('a');a.href=URL.createObjectURL(audioBlob);a.download='seance-'+($('fDate').value||today())+'.webm';document.body.append(a);a.click();a.remove()};
 const buf=new Uint8Array(256);
@@ -526,10 +526,14 @@ async function startDeepgram(){
     ws.onopen=()=>{opened=true;dg=ws;clearInterval(dgKeep);dgKeep=setInterval(()=>{try{ws.readyState===1&&ws.send(JSON.stringify({type:'KeepAlive'}))}catch(e){}},8000);res(true)};
     ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type==='Results')onDG(m)};
     ws.onerror=()=>{if(!opened)res(false)};
-    ws.onclose=()=>{if(dg===ws){dg=null;clearInterval(dgKeep);if(listening&&engine==='deepgram'){toast('Connexion perdue : la transcription se reconnecte…',4000);setTimeout(()=>{if(listening&&!dg)startDeepgram()},1000)}}};
+    ws.onclose=()=>{if(dg===ws){dg=null;clearInterval(dgKeep);if(listening&&engine==='deepgram'){toast('Connexion perdue : la transcription se reconnecte…',4000);dgReconnect(0)}}};
     setTimeout(()=>{if(!opened){try{ws.close()}catch(e){}res(false)}},8000);
   });
 }
+/* Reconnexion de Deepgram tant que la séance écoute : on réessaie avec un délai croissant (1 s, 2 s, 4 s… 15 s max), sans limite de durée. */
+let dgRetryT=null;
+function dgReconnect(n){clearTimeout(dgRetryT);dgRetryT=setTimeout(async()=>{if(!listening||dg||engine!=='deepgram')return;const ok=await startDeepgram();
+  if(ok)toast('Transcription reconnectée.',3000);else dgReconnect(n+1)},Math.min(15000,1000*2**n))}
 function stopDeepgram(){const ws=dg;dg=null;clearInterval(dgKeep);if(ws){try{ws.send(JSON.stringify({type:'CloseStream'}))}catch(e){}setTimeout(()=>{try{ws.close()}catch(e){}},2500)}}
 function setMute(m){try{pcmNode&&pcmNode.port.postMessage({mute:m})}catch(e){}}
 /* ---------- micros relais : téléphones posés dans la salle (page /relais) ----------
@@ -592,7 +596,7 @@ async function toggleListen(){
   if(listening){listening=false;pauseRecog();pauseAt=Date.now();setState('idle','En pause');$('bListen').textContent='▶ Reprendre';try{rec&&rec.state==='recording'&&rec.pause()}catch(e){}return}
   const ok=await openMic();if(!ok)return;
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
-  const first=!meetStart;
+  const first=!meetStart;ls.set('pr_live','1');
   if(first){
     setState('write','Connexion…');
     engine=(await startDeepgram())?'deepgram':SR?'browser':null;
@@ -600,7 +604,7 @@ async function toggleListen(){
     $('engine').textContent=engine==='deepgram'?'Transcription : Deepgram, voix distinguées':'Transcription : navigateur (une seule voix, sans distinction)';
     meetStart=Date.now();startRecording();show('listen');renderTx();$('recLbl').hidden=false;recTimer=setInterval(tickRec,500);
     if(engine==='browser')recog=recog||makeRecog();
-    await speak($('fGreet').value||DEF_GREET);
+    await speak(finals.length?'Je reprends l\u2019écoute de la séance.':($('fGreet').value||DEF_GREET));
   }else{if(pauseAt){pausedMs+=Date.now()-pauseAt;pauseAt=0}try{rec&&rec.state==='paused'&&rec.resume()}catch(e){}}
   listening=true;resumeRecog();
   setState('listen','J’écoute');$('bListen').textContent='❚❚ Pause';
@@ -619,6 +623,7 @@ async function endAndWrite(){
   const tx=transcript();
   const meetMs=meetStart?Date.now()-meetStart-pausedMs:0;
   show('doc');setState('write','Je rédige');$('docT').textContent='Rédaction en cours…';
+  if(tx.length>120000)toast('Longue séance : la rédaction peut prendre une à deux minutes.',8000);
   speak("La séance est close. Je rédige le compte-rendu.");
   writeStart=Date.now();pv={titre:'',synthese:'',decisions:[],arbitrages:[],actions:[],suspens:[],prochaine:null,meetMs};
   $('doc').innerHTML=docHtml(pv,'');
@@ -635,6 +640,7 @@ async function endAndWrite(){
   }catch(e){setState('idle','Rédaction interrompue');toast((e.message||'Erreur')+' Appuyez sur Entrée pour réessayer.',10000);phase='listen';return}
   writeMs=Date.now()-writeStart;
   $('doc').innerHTML=docHtml(pv,'');follow();{const n=Math.max(1,Math.round(writeMs/1000));$('docT').textContent=`Rédigé en ${n} seconde${n>1?'s':''}`}
+  ls.set('pr_live','');
   setState('done','Compte-rendu prêt');archive(0);$('bPdf').disabled=false;$('bDocx').disabled=false;
   const n=people().filter(p=>p.email).length;
   if(!n){toast("Aucun participant avec email : ajoutez-les dans les réglages puis appuyez sur S pour envoyer.",10000);return}
@@ -848,10 +854,12 @@ function updateDoors(){const ok=doorsReady(),org=($('fOrgName')&&$('fOrgName').v
 $('bEnter').onclick=enterRoom;
 /* ---------- divers ---------- */
 function resetMeeting(){recentSegs=[];dupN=0;for(const k in relays){relays[k].kept=0;relays[k].dup=0}relaySend(false);simRunning=false;pauseRecog();stopDeepgram();engine=null;listening=false;for(const k in spkMap)delete spkMap[k];finals=[];interim='';cardsSeen=new Set();$('cards').innerHTML='';meetStart=0;pausedMs=0;pauseAt=0;clearInterval(recTimer);pv=null;sending=false;if(cdT){clearInterval(cdT);cdT=null}$('cd').hidden=true;$('recLbl').hidden=true;$('recT').textContent='00:00';$('say').textContent='';$('bListen').textContent='▶ Écouter';chunks=[];rec=null;renderTx()}
+// Écran allumé : le verrou se perd quand l'onglet est masqué ; on le reprend au retour, tant que la séance est ouverte.
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&meetStart){try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}}});
 $('bReset').onclick=()=>{newMeeting();cfgFromLink=false;goDoors();setState('idle','Prête');$('drawer').hidden=true};
 /* ---------- nouvelle réunion et historique ---------- */
 var simUsed=false;let mid=ls.get('pr_mid')||'';let meetTs=Number(ls.get('pr_mts'))||Date.now();
-function newMeeting(){resetMeeting();pv=null;simUsed=false;$('bPdf').disabled=true;$('bDocx').disabled=true;$('fSession').value='';guests=[];$('fPeople').value='';$('doc').innerHTML='';
+function newMeeting(){resetMeeting();ls.set('pr_tx','[]');ls.set('pr_live','');$('bResume').hidden=true;pv=null;simUsed=false;$('bPdf').disabled=true;$('bDocx').disabled=true;$('fSession').value='';guests=[];$('fPeople').value='';$('doc').innerHTML='';
   mid=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);meetTs=Date.now();ls.set('pr_mid',mid);ls.set('pr_mts',String(meetTs));
   saveCfg();showReg();renderReg()}
 if(!mid){mid=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);ls.set('pr_mid',mid);ls.set('pr_mts',String(meetTs))}
@@ -916,6 +924,13 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}
 });
 $('wSub').textContent=$('wSub').textContent;
+/* Reprise après un rechargement ou une panne de l'ordinateur pendant la séance : la transcription est sauvegardée
+   au fil de l'eau (pr_tx) ; la séance d'inscription et les participants restent dans les réglages. */
+function savedTx(){try{const v=JSON.parse(ls.get('pr_tx')||'[]');return Array.isArray(v)?v.filter(x=>x&&typeof x.t==='string'):[]}catch(e){return[]}}
+if(ls.get('pr_live')==='1'&&savedTx().length){$('bResume').hidden=false;setTimeout(()=>toast('Une séance a été interrompue : ouvrez les réglages, puis « Reprendre la séance interrompue ».',12000),1500)}
+$('bResume').onclick=()=>{const v=savedTx();if(!v.length){$('bResume').hidden=true;return}
+  resetMeeting();finals=v;renderTx();$('dwrap').classList.add('open');showReg();renderReg();show('listen');setState('idle','Prête à reprendre');$('drawer').hidden=true;$('bResume').hidden=true;
+  const w=v.map(f=>f.t).join(' ').split(/\s+/).length;toast(`Transcription récupérée (${w} mots). Appuyez sur Écouter pour continuer la séance.`,10000)};
 show('doors');showReg();pollGuests();showRelay();connectRelay();brandLoad();
 let relayCodeT=null;$('fCode').addEventListener('input',()=>{clearTimeout(relayCodeT);relayCodeT=setTimeout(()=>{if(relayRoom){relayTry=0;connectRelay()}brandLoad()},1200)});
 new MutationObserver(()=>{updHint();if(!$('drawer').hidden&&!$('fCode').value)setTimeout(()=>$('fCode').focus(),60)}).observe($('drawer'),{attributes:true,attributeFilter:['hidden']});updHint();

@@ -136,6 +136,15 @@ SUSPENS: point resté ouvert
 PROCHAINE: date et heure ou "À préciser" || point 1 ; point 2
 Ordre : TITRE, SYNTHESE, toutes les DECISION, ARBITRAGE, ACTION, SUSPENS, puis PROCHAINE. Omets une rubrique vide (sauf TITRE et SYNTHESE).`;
 
+// Longues séances : Claude Opus 5.5 lit 1 million de jetons. 1 200 000 caractères ≈ 300 000 jetons ≈ 12 à 15 heures de parole.
+// Au-delà, on garde le début (ouverture, ordre du jour) et toute la fin (décisions et conclusions), jamais seulement le début.
+const TX_MAX = 1_200_000;
+function fitTranscript(t) {
+  t = String(t || "");
+  if (t.length <= TX_MAX) return t;
+  return t.slice(0, 200_000) + "\n[… passage central de la séance omis pour la longueur …]\n" + t.slice(-(TX_MAX - 200_000));
+}
+
 function buildPrompt(b) {
   const people = Array.isArray(b.participants) ? b.participants.slice(0, 200).map(String).join(", ") : "";
   return `Tu es Prisca Biyogo, Office Manager et secrétaire de séance chez Timmy (Libreville, Gabon, zone OHADA). Tu as assisté à la réunion ci-dessous. Rédige son compte-rendu décisionnel, en français soutenu et concis, pour des dirigeants d'entreprise.
@@ -155,7 +164,7 @@ ${FORMAT}
 
 Transcription :
 """
-${String(b.transcript || "").slice(0, 300_000)}
+${fitTranscript(b.transcript)}
 """`;
 }
 
@@ -177,7 +186,7 @@ async function callClaude(env, prompt, withFallbacks) {
 
 async function redact(req, env) {
   if (!env.ANTHROPIC_API_KEY) return json({ ok: false, error: "ANTHROPIC_API_KEY manquante" }, 501);
-  const b = await readJson(req, 1_500_000);
+  const b = await readJson(req, 3_000_000);
   const prompt = buildPrompt(b);
   let up = await callClaude(env, prompt, true);
   if (up.status === 400) up = await callClaude(env, prompt, false); // repli si l'option de secours est refusée
