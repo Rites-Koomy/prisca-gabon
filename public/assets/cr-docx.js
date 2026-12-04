@@ -68,7 +68,7 @@
 
     // ---- pied de page : bandeau Timmy (logo, présentation, contacts) + numéro de page
     const site = String(B.timSite || "timmy.africa/workers/prisca-biyogo").trim();
-    const contacts = [site.replace(/^https?:\/\//i, "").replace(/\/$/, ""), B.timMail, B.timTel].filter(Boolean).join("   ·   ");
+    const contacts = [B.timName ? "Contact : " + B.timName : "", B.timTel, B.timMail, site.replace(/^https?:\/\//i, "").replace(/\/$/, "")].filter(Boolean).join("   ·   ");
     const dark = { fill: DARK, type: ShadingType.CLEAR, color: "auto" };
     const footer = new Footer({ children: [
       p([run("Page ", { size: 15, color: MUTE }), new TextRun({ children: [PageNumber.CURRENT], font: "Arial", size: 15, color: MUTE }), run(" / ", { size: 15, color: MUTE }), new TextRun({ children: [PageNumber.TOTAL_PAGES], font: "Arial", size: 15, color: MUTE })], { align: AlignmentType.RIGHT, after: 60 }),

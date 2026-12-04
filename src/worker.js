@@ -431,7 +431,7 @@ async function saveBrand(req, env) {
   if (logo && (!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo) || logo.length > 420_000)) return json({ ok: false, error: "logo" }, 400);
   const brand = {
     orgName: t(b.orgName, 120), orgAddr: t(b.orgAddr, 240), orgContact: t(b.orgContact, 240), orgLogo: logo,
-    timSite: t(b.timSite, 120), timMail: t(b.timMail, 120), timTel: t(b.timTel, 60), ts: Date.now(),
+    timName: t(b.timName, 80), timSite: t(b.timSite, 120), timMail: t(b.timMail, 120), timTel: t(b.timTel, 60), ts: Date.now(),
   };
   await env.PRISCA_KV.put("brand", JSON.stringify(brand));
   return json({ ok: true, ts: brand.ts });

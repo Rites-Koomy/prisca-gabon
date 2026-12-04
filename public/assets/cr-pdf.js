@@ -1,7 +1,7 @@
 // Compte-rendu de séance en PDF (aux couleurs de Timmy), généré dans le navigateur avec jsPDF + jspdf-autotable (servis localement).
 // window.crPdf(o, meta) -> Promise<jsPDF>   o = compte-rendu parsé (titre, synthese, decisions, arbitrages, actions, suspens, prochaine)
 // meta = { title, date, place, people:[{civ,name,org,email}], meetMs, sim, brand }
-// brand = { orgName, orgAddr, orgContact, orgLogo (dataURL png/jpeg), timSite, timMail, timTel } : en-tête de l'organisateur, pied de page Timmy.
+// brand = { orgName, orgAddr, orgContact, orgLogo (dataURL png/jpeg), timName, timSite, timMail, timTel } : en-tête de l'organisateur, pied de page Timmy.
 (function () {
   const G = [0, 133, 90], INK = [15, 26, 20], MUTE = [85, 99, 90], DARK = [4, 17, 12], YEL = [252, 209, 22];
   // Les polices standard du PDF ne couvrent que le jeu WinAnsi : on remplace les quelques caractères typographiques hors de ce jeu.
@@ -171,7 +171,10 @@
     // Pied de page : bandeau Timmy (logo, présentation de Prisca, contacts, QR code vers le site) sur chaque page
     const site = String(B.timSite || "timmy.africa/workers/prisca-biyogo").trim();
     const siteUrl = /^https?:\/\//i.test(site) ? site : "https://" + site;
-    const contacts = [site.replace(/^https?:\/\//i, "").replace(/\/$/, ""), B.timMail, B.timTel].filter(Boolean).map((x) => safe(String(x).trim())).join("   ·   ");
+    // Ligne 1 : la personne à contacter (nom, téléphone, email) ; ligne 2 : le site. Sans nom : email · téléphone · site sur une ligne.
+    const siteTxt = site.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+    const person = [B.timName ? "Contact : " + B.timName : "", B.timTel, B.timMail].filter(Boolean).map((x) => safe(String(x).trim())).join("   ·   ");
+    const contacts = B.timName ? person : [B.timMail, B.timTel, siteTxt].filter(Boolean).map((x) => safe(String(x).trim())).join("   ·   ");
     let qr = null;
     try { if (window.qrcode) { qr = window.qrcode(0, "M"); qr.addData(siteUrl); qr.make(); } } catch (e) { qr = null; }
     const n = doc.getNumberOfPages();
@@ -191,16 +194,24 @@
       doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(9);
       doc.text(doc.splitTextToSize("Rédigé en direct par Prisca Biyogo, assistante de direction IA de Timmy.", tw)[0], tx, fy + 8);
       doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(190, 214, 201);
-      doc.text(doc.splitTextToSize("Elle écoute vos réunions, rédige le compte-rendu et l'envoie à chaque participant. Recrutez-la pour votre entreprise.", tw).slice(0, 2), tx, fy + 12.4);
-      doc.setFont("helvetica", "bold"); doc.setFontSize(8.4); doc.setTextColor(...YEL);
-      doc.text(doc.splitTextToSize(contacts, tw)[0], tx, fy + 21);
+      if (B.timName) {
+        doc.text(doc.splitTextToSize("Elle écoute vos réunions, rédige le compte-rendu et l'envoie à chaque participant.", tw)[0], tx, fy + 12.4);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8.4); doc.setTextColor(...YEL);
+        doc.text(doc.splitTextToSize(contacts, tw)[0], tx, fy + 17.4);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(190, 214, 201);
+        doc.text(doc.splitTextToSize(safe(siteTxt), tw)[0], tx, fy + 21.4);
+      } else {
+        doc.text(doc.splitTextToSize("Elle écoute vos réunions, rédige le compte-rendu et l'envoie à chaque participant. Recrutez-la pour votre entreprise.", tw).slice(0, 2), tx, fy + 12.4);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8.4); doc.setTextColor(...YEL);
+        doc.text(doc.splitTextToSize(contacts, tw)[0], tx, fy + 21);
+      }
       if (qr) {
         const k = qr.getModuleCount(), q = 1, cell = (qs - 2 * q) / k;
         doc.setFillColor(255, 255, 255); doc.roundedRect(qx, qy, qs, qs, 1, 1, "F");
         doc.setFillColor(...DARK);
         for (let r = 0; r < k; r++) for (let c = 0; c < k; c++) if (qr.isDark(r, c)) doc.rect(qx + q + c * cell, qy + q + r * cell, cell + 0.02, cell + 0.02, "F");
       }
-      doc.link(qx, qy, qs, qs, { url: siteUrl }); doc.link(tx, fy + 17.5, tw, 5, { url: siteUrl });
+      doc.link(qx, qy, qs, qs, { url: siteUrl }); doc.link(tx, fy + (B.timName ? 18.8 : 17.5), tw, 4, { url: siteUrl });
     }
     doc.setProperties({ title: safe("Compte-rendu - " + (o.titre || meta.title || "Séance")), author: "Prisca Biyogo (Timmy)", creator: "Prisca Biyogo" });
     return doc;

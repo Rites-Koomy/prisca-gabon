@@ -316,7 +316,7 @@ body.live .top .gear{opacity:.3}body.live .top .gear:hover{opacity:1}
   <label for="fOrgAddr">Adresse</label><textarea id="fOrgAddr" rows="2" placeholder="Boulevard…, BP…, Libreville, Gabon"></textarea>
   <label for="fOrgContact">Contact</label><input id="fOrgContact" placeholder="Tél. +241 … · contact@… · site web">
   <div class="two"><div><label for="fTimSite">Site Timmy (pied de page)</label><input id="fTimSite" placeholder="timmy.africa/workers/prisca-biyogo"></div><div><label for="fTimMail">Email Timmy</label><input id="fTimMail" type="email" placeholder="contact@timmy.africa"></div></div>
-  <label for="fTimTel">Téléphone Timmy</label><input id="fTimTel" placeholder="+241 …">
+  <div class="two"><div><label for="fTimName">Nom du contact Timmy</label><input id="fTimName" placeholder="Prénom Nom"></div><div><label for="fTimTel">Téléphone Timmy</label><input id="fTimTel" placeholder="+241 …"></div></div>
   <div class="row"><button type="button" id="bBrandPdf">Aperçu du PDF</button><span class="note" id="brandSt"></span></div>
   <h3>Plan B</h3>
   <div class="row"><button id="bSim" type="button">Simulation (réunion d'exemple)</button><button id="bPaste" type="button">Coller une transcription</button></div>
@@ -694,7 +694,7 @@ function emailShortText(name){const o=pv;
 function pdfMeta(o){return{title:o.titre||$('fTitle').value||'Séance',date:frDate($('fDate').value),place:$('fPlace').value,people:people(),meetMs:o.meetMs||0,sim:!!simUsed}}
 async function makePdf(o,meta){if(!window.crPdf||!window.jspdf)throw new Error('pdf_lib');return window.crPdf(o,{...meta,brand:brand()})}
 /* ---------- mise en forme du PDF : organisateur (en-tête) et Timmy (pied de page), partagée via le serveur ---------- */
-const BR=['fOrgName','fOrgAddr','fOrgContact','fTimSite','fTimMail','fTimTel'];let orgLogo='',brandTs=0,brandT=null;
+const BR=['fOrgName','fOrgAddr','fOrgContact','fTimName','fTimSite','fTimMail','fTimTel'];let orgLogo='',brandTs=0,brandT=null;
 const bkey=id=>id.charAt(1).toLowerCase()+id.slice(2);
 function brand(){const o={orgLogo};BR.forEach(id=>o[bkey(id)]=$(id).value.trim());return o}
 function applyBrand(b){if(!b)return;BR.forEach(id=>$(id).value=b[bkey(id)]||'');orgLogo=b.orgLogo||'';brandTs=b.ts||0;paintLogo();updateDoors()}

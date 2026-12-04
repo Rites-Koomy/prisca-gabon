@@ -10,7 +10,7 @@ await p.fill('#fCode',CODE);await p.fill('#fDate','2026-12-04');await p.fill('#f
 await p.fill('#fPeople','Mme Nadège Ondo <nadege@exemple.ga>\nM. Arsène Mba <arsene@exemple.ga>');
 await p.setInputFiles('#fLogo',process.argv[2]);await p.waitForTimeout(400);
 await p.fill('#fOrgName','Organisation patronale (exemple)');await p.fill('#fOrgAddr','Immeuble exemple, BP 0000\nLibreville, Gabon');
-await p.fill('#fOrgContact','Tél. +241 00 00 00 00 · contact@exemple.ga');await p.fill('#fTimMail','contact@exemple.com');await p.fill('#fTimTel','+241 00 00 00 01');
+await p.fill('#fOrgContact','Tél. +241 00 00 00 00 · contact@exemple.ga');await p.fill('#fTimName','Jean-Pierre Exemple');await p.fill('#fTimMail','contact@exemple.com');await p.fill('#fTimTel','+241 00 00 00 01');
 await p.waitForTimeout(1500);console.log('status:',await p.textContent('#brandSt'));
 await p.locator('#bBrandPdf').scrollIntoViewIfNeeded();await p.screenshot({path:OUT+'/b-settings.png'});
 const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#bBrandPdf')]);await dl.saveAs(OUT+'/b.pdf');
