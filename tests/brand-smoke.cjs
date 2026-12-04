@@ -14,6 +14,9 @@ await p.fill('#fOrgContact','Tél. +241 00 00 00 00 · contact@exemple.ga');awai
 await p.waitForTimeout(1500);console.log('status:',await p.textContent('#brandSt'));
 await p.locator('#bBrandPdf').scrollIntoViewIfNeeded();await p.screenshot({path:OUT+'/b-settings.png'});
 const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#bBrandPdf')]);await dl.saveAs(OUT+'/b.pdf');
+// version Word (secrétaire de séance) avec le même en-tête et pied de page
+const [dl2]=await Promise.all([p.waitForEvent('download'),p.evaluate(()=>{const o={titre:'Exemple',synthese:'Synthèse.',decisions:[{t:'Décision',d:'Détail'}],arbitrages:[{s:'Sujet',o:'A ou B',r:'A',m:'Motif'}],actions:[{qui:'M. Exemple',quoi:'Action',quand:'Fin du mois',p:'Haute'}],suspens:['Point'],prochaine:{date:'À fixer',odj:[]},meetMs:0};
+  return window.crDocx(o,{title:'Exemple',date:'vendredi 4 décembre 2026',place:'Libreville',people:[{civ:'Mme',name:'Nadège Ondo'}],brand:JSON.parse(localStorage.getItem('pr_brand'))}).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='cr.docx';document.body.append(a);a.click()})})]);await dl2.saveAs(OUT+'/b.docx');
 const srv=await p.evaluate(async c=>{const r=await fetch('/api/brand',{headers:{'x-demo-code':c}});const j=await r.json();return {name:j.brand&&j.brand.orgName,logo:j.brand&&j.brand.orgLogo.length}},CODE);
 console.log('server brand',JSON.stringify(srv));
 // second computer : fresh context must load brand from the server

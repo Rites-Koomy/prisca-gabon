@@ -47,6 +47,9 @@ body{background:radial-gradient(120% 90% at 15% 40%,#0b2a1e 0%,var(--bg) 60%) fi
 .dwrap{display:flex;flex-direction:column;align-items:center;height:min(62vh,700px);aspect-ratio:.92;max-width:100%}
 .lintel{width:108%;padding:10px 18px 12px;border-radius:14px 14px 4px 4px;background:linear-gradient(180deg,#123e2d,#0a2a1e);border:1px solid rgba(252,209,22,.45);border-bottom:3px solid #c9a227;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 .lintel span{display:block;font-size:clamp(11px,.8vw,14px);letter-spacing:.22em;text-transform:uppercase;color:#d9b84a;font-weight:700}
+.lintel small{display:block;margin-top:2px;color:#cfe3d8;font-size:clamp(12px,.9vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lintel small:empty{display:none}
+.enter.setup{background:#16362a;color:#fff;border:1px solid rgba(252,209,22,.55);animation:none}
+body.atdoors .ops,body.atdoors #meetLbl{display:none}
 .lintel b{display:block;font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:clamp(20px,1.7vw,32px);line-height:1.15;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .doorway{position:relative;flex:1;width:100%;display:flex;perspective:1800px;background:radial-gradient(70% 60% at 50% 45%,#fff3cf 0%,#f2c86a 35%,#7a5a1c 75%,#2a1f0a 100%);border:10px solid #0b2219;border-top:0;box-shadow:inset 0 0 60px rgba(0,0,0,.55),0 30px 80px rgba(0,0,0,.55);overflow:hidden}
 .doorway:after{content:"";position:absolute;left:0;right:0;bottom:0;height:22%;background:linear-gradient(0deg,rgba(0,0,0,.35),transparent);pointer-events:none}
@@ -198,6 +201,7 @@ body.live .top .gear{opacity:.3}body.live .top .gear:hover{opacity:1}
 <script src="/assets/jspdf.umd.min.js"></script>
 <script src="/assets/jspdf.plugin.autotable.min.js"></script>
 <script src="/assets/cr-pdf.js"></script>
+<script src="/assets/cr-docx.js"></script>
 </head>
 <body>
 <div class="app">
@@ -226,11 +230,11 @@ body.live .top .gear{opacity:.3}body.live .top .gear:hover{opacity:1}
     <section class="panel" id="panel">
       <div id="vDoors" class="doorsv">
         <div class="dwrap" id="dwrap">
-          <div class="lintel"><span>Salle de séance</span><b id="dTitle">Séance</b></div>
+          <div class="lintel"><span id="dOrg">Salle de séance</span><b id="dTitle">Salle de séance</b><small id="dInfo"></small></div>
           <div class="doorway"><div class="door l"><i class="knob"></i></div><div class="door r"><i class="knob"></i></div></div>
         </div>
         <button class="enter" id="bEnter" type="button">Entrer en salle</button>
-        <p class="dsub">Prisca vous attend pour ouvrir la séance.</p>
+        <p class="dsub" id="dSub">Prisca vous attend pour ouvrir la séance.</p>
       </div>
       <div id="vWelcome" class="wgrid" hidden>
         <div class="welcome">
@@ -279,8 +283,9 @@ body.live .top .gear{opacity:.3}body.live .top .gear:hover{opacity:1}
   <p class="note" id="micName"></p>
   <div class="row"><button class="pri" id="bCheck" type="button">Tout vérifier</button><button id="bVoice" type="button">Tester la voix</button></div>
   <h3>Séance</h3>
-  <label for="fTitle">Intitulé</label><input id="fTitle" placeholder="Réunion du patronat">
+  <label for="fTitle">Intitulé</label><input id="fTitle" placeholder="Ex. : Réunion du bureau">
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label for="fDate">Date</label><input id="fDate" type="date"></div><div><label for="fPlace">Lieu</label><input id="fPlace" placeholder="Libreville"></div></div>
+  <label for="fSec">Email du secrétaire de séance (facultatif) : il reçoit en plus une version Word modifiable</label><input id="fSec" type="email" placeholder="secretariat@…">
   <h3>Invités</h3>
   <div class="row"><button class="pri" id="bReg" type="button">Ouvrir les inscriptions (QR code)</button></div>
   <p class="note" id="regInfo">Les invités scannent le QR code affiché à l'écran et donnent prénom, nom, entreprise et email.</p>
@@ -307,7 +312,7 @@ body.live .top .gear{opacity:.3}body.live .top .gear:hover{opacity:1}
   <p class="note">L’en-tête présente l’organisateur de la réunion ; le pied de page présente Timmy (logo, contacts, QR code vers le site). Ces réglages sont partagés entre vos ordinateurs.</p>
   <label>Logo de l’organisateur (PNG ou JPG)</label>
   <div class="blogo"><div class="lgpv" id="orgLogoPv">Aucun logo</div><div class="row" style="margin:0"><button type="button" id="bLogo">Choisir le logo…</button><button type="button" id="bLogoDel" hidden>Retirer</button></div><input type="file" id="fLogo" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></div>
-  <label for="fOrgName">Organisateur</label><input id="fOrgName" placeholder="Fédération des Entreprises du Gabon">
+  <label for="fOrgName">Organisateur</label><input id="fOrgName" placeholder="Nom de l’organisation">
   <label for="fOrgAddr">Adresse</label><textarea id="fOrgAddr" rows="2" placeholder="Boulevard…, BP…, Libreville, Gabon"></textarea>
   <label for="fOrgContact">Contact</label><input id="fOrgContact" placeholder="Tél. +241 … · contact@… · site web">
   <div class="two"><div><label for="fTimSite">Site Timmy (pied de page)</label><input id="fTimSite" placeholder="timmy.africa/workers/prisca-biyogo"></div><div><label for="fTimMail">Email Timmy</label><input id="fTimMail" type="email" placeholder="contact@timmy.africa"></div></div>
@@ -317,13 +322,13 @@ body.live .top .gear{opacity:.3}body.live .top .gear:hover{opacity:1}
   <div class="row"><button id="bSim" type="button">Simulation (réunion d'exemple)</button><button id="bPaste" type="button">Coller une transcription</button></div>
   <textarea id="fPaste" rows="5" hidden placeholder="Collez ici le texte de la réunion, puis Entrée sur la page (ou « Clore et rédiger »)."></textarea>
   <div class="row"><button id="bAudio" type="button" disabled>Télécharger l'enregistrement audio</button><button id="bReset" type="button">Nouvelle séance</button></div>
-  <div class="row"><button id="bPdf" type="button" disabled>Télécharger le compte-rendu (PDF)</button></div>
+  <div class="row"><button id="bPdf" type="button" disabled>Télécharger le compte-rendu (PDF)</button><button id="bDocx" type="button" disabled>Télécharger en Word</button></div>
   <h3>Historique des séances</h3>
   <p class="note">Chaque compte-rendu rédigé est archivé ici (titre, date, participants, compte-rendu), consultable depuis n'importe quel ordinateur avec le code.</p>
   <div class="row"><button id="bHist" type="button">Afficher l'historique</button></div>
   <div class="hlist" id="hList"></div>
 </aside>
-<div class="hmod" id="hMod" hidden><div class="hbox"><div class="hbar"><b id="hTitle">Séance</b><button id="hPdf" type="button" hidden>PDF</button><button id="hPrint" type="button">Imprimer</button><button id="hClose" type="button">Fermer</button></div><iframe id="hFrame" sandbox="allow-modals allow-same-origin" title="Compte-rendu archivé"></iframe></div></div>
+<div class="hmod" id="hMod" hidden><div class="hbox"><div class="hbar"><b id="hTitle">Séance</b><button id="hPdf" type="button" hidden>PDF</button><button id="hDocx" type="button" hidden>Word</button><button id="hPrint" type="button">Imprimer</button><button id="hClose" type="button">Fermer</button></div><iframe id="hFrame" sandbox="allow-modals allow-same-origin" title="Compte-rendu archivé"></iframe></div></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -337,7 +342,7 @@ const mmss=ms=>{const s=Math.max(0,Math.floor(ms/1000));return String(Math.floor
 const DEF_GREET="Bonjour à toutes et à tous. Je suis Prisca Biyogo, secrétaire de séance. J'écoute vos échanges, et dès la clôture, chacun d'entre vous recevra le compte-rendu par email.";
 
 /* ---------- réglages ---------- */
-const F=['fTitle','fDate','fPlace','fPeople','fGreet','fCode','fSession'];
+const F=['fTitle','fDate','fPlace','fPeople','fGreet','fCode','fSession','fSec'];
 var cfgFromLink=false;
 function loadCfg(){
   let fromHash=null;
@@ -357,7 +362,7 @@ function manualPeople(){return $('fPeople').value.split(/\n|;/).map(l=>l.trim())
 function fullName(p){return (p.civ?p.civ+' ':'')+p.name}
 function hello(p){if(typeof p==='string')p={name:p};if(p&&p.civ&&p.nom)return 'Bonjour '+(p.civ==='Mme'?'Madame':'Monsieur')+' '+p.nom;const f=((p&&p.name)||'').split(/[\s,]/)[0];return 'Bonjour'+(f?' '+f:'')}
 function applyCfg(){
-  $('dTitle').textContent=$('fTitle').value||'Réunion du patronat';$('meetLbl').textContent=($('fTitle').value||'Séance')+($('fPlace').value?' · '+$('fPlace').value:'');
+  updateDoors();$('meetLbl').textContent=($('fTitle').value||'Séance')+($('fPlace').value?' · '+$('fPlace').value:'');
   const p=people(),ok=p.filter(x=>x.email).length;
   $('pCount').textContent=p.length?`${ok} participant${ok>1?'s':''} avec email${p.length-ok?` · ${p.length-ok} sans email`:''}`:'Aucun participant';
 }
@@ -373,7 +378,7 @@ async function vidExists(src){if(src in vidOk)return vidOk[src];try{const r=awai
 async function setVideo(key){const tok=++vidTok;let src='/assets/prisca.mp4';for(const n of (VID[key]||['accueil'])){const c='/assets/prisca-'+n+'.mp4';if(await vidExists(c)){src=c;break}}
   if(tok!==vidTok)return;const cur=document.querySelector('.pv.on')||$('vA');if(cur.getAttribute('src')===src)return;const nxt=cur.id==='vA'?$('vB'):$('vA');
   nxt.oncanplay=()=>{nxt.oncanplay=null;if(tok!==vidTok)return;try{nxt.currentTime=0}catch(e){}nxt.play().catch(()=>{});nxt.classList.add('on');cur.classList.remove('on')};nxt.src=src;nxt.load()}
-function show(v){phase=v;document.body.classList.toggle('live',v!=='welcome'&&v!=='doors');setVideo(v);['Doors','Welcome','Listen','Doc','Send','Done'].forEach(n=>$('v'+n).hidden=n.toLowerCase()!==v)}
+function show(v){phase=v;document.body.classList.toggle('live',v!=='welcome'&&v!=='doors');document.body.classList.toggle('atdoors',v==='doors');setVideo(v);['Doors','Welcome','Listen','Doc','Send','Done'].forEach(n=>$('v'+n).hidden=n.toLowerCase()!==v)}
 function setState(s,t){$('state').dataset.s=s;$('stateT').textContent=t}
 let toastT=null;function toast(m,ms=6000){$('toast').textContent=m;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,ms)}
 setInterval(()=>{$('clock').textContent=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})},1000);
@@ -630,7 +635,7 @@ async function endAndWrite(){
   }catch(e){setState('idle','Rédaction interrompue');toast((e.message||'Erreur')+' Appuyez sur Entrée pour réessayer.',10000);phase='listen';return}
   writeMs=Date.now()-writeStart;
   $('doc').innerHTML=docHtml(pv,'');follow();{const n=Math.max(1,Math.round(writeMs/1000));$('docT').textContent=`Rédigé en ${n} seconde${n>1?'s':''}`}
-  setState('done','Compte-rendu prêt');archive(0);$('bPdf').disabled=false;
+  setState('done','Compte-rendu prêt');archive(0);$('bPdf').disabled=false;$('bDocx').disabled=false;
   const n=people().filter(p=>p.email).length;
   if(!n){toast("Aucun participant avec email : ajoutez-les dans les réglages puis appuyez sur S pour envoyer.",10000);return}
   if($('fAuto').checked)startCountdown();else toast('Compte-rendu prêt. Appuyez sur S pour l’envoyer.',8000);
@@ -692,13 +697,13 @@ async function makePdf(o,meta){if(!window.crPdf||!window.jspdf)throw new Error('
 const BR=['fOrgName','fOrgAddr','fOrgContact','fTimSite','fTimMail','fTimTel'];let orgLogo='',brandTs=0,brandT=null;
 const bkey=id=>id.charAt(1).toLowerCase()+id.slice(2);
 function brand(){const o={orgLogo};BR.forEach(id=>o[bkey(id)]=$(id).value.trim());return o}
-function applyBrand(b){if(!b)return;BR.forEach(id=>$(id).value=b[bkey(id)]||'');orgLogo=b.orgLogo||'';brandTs=b.ts||0;paintLogo()}
+function applyBrand(b){if(!b)return;BR.forEach(id=>$(id).value=b[bkey(id)]||'');orgLogo=b.orgLogo||'';brandTs=b.ts||0;paintLogo();updateDoors()}
 function paintLogo(){$('orgLogoPv').innerHTML=orgLogo?`<img src="${esc(orgLogo)}" alt="Logo de l'organisateur">`:'Aucun logo';$('bLogoDel').hidden=!orgLogo}
 function brandSave(){clearTimeout(brandT);$('brandSt').textContent='';brandT=setTimeout(async()=>{brandTs=Date.now();ls.set('pr_brand',JSON.stringify({...brand(),ts:brandTs}));
   if(!$('fCode').value)return;try{const r=await api('/api/brand',brand());const j=await r.json().catch(()=>({}));$('brandSt').textContent=r.ok?'Enregistré ✓':j.error==='logo'?'Logo trop lourd ou non pris en charge.':'Non enregistré sur le serveur (enregistré sur cet ordinateur).'}catch(e){}},700)}
 async function brandLoad(){try{applyBrand(JSON.parse(ls.get('pr_brand')||'null'))}catch(e){}
   if(!$('fCode').value)return;try{const r=await fetch('/api/brand',{headers:{'x-demo-code':$('fCode').value}});const j=await r.json();if(j.ok&&j.brand&&(j.brand.ts||0)>brandTs){applyBrand(j.brand);ls.set('pr_brand',JSON.stringify(j.brand))}}catch(e){}}
-BR.forEach(id=>$(id).addEventListener('input',brandSave));
+BR.forEach(id=>$(id).addEventListener('input',brandSave));$('fOrgName').addEventListener('input',updateDoors);
 $('bLogo').onclick=()=>$('fLogo').click();
 $('bLogoDel').onclick=()=>{orgLogo='';paintLogo();brandSave()};
 $('fLogo').onchange=async()=>{const f=$('fLogo').files[0];$('fLogo').value='';if(!f)return;
@@ -746,6 +751,7 @@ async function sendAll(){
   sending=false;
   if(fails.length)toast(`${fails.length} envoi(s) en échec : ${fails.slice(0,3).join(', ')}`,15000);
   archive(okN);
+  sendSecretary(att,okN);
   if(!okN){setState('idle','Envoi en échec');return}
   await new Promise(r=>setTimeout(r,900));
   show('done');setState('done','Mission accomplie');
@@ -761,7 +767,7 @@ const SIM=`Bonjour à tous, merci d'être venus. On a trois points ce matin : la
 $('bSim').onclick=async()=>{
   $('drawer').hidden=true;
   if(!people().length){$('fPeople').value='Mme Nadège Ondo <nadege@exemple.ga>\nM. Arsène Mba <arsene@exemple.ga>\nMme Christelle Nzé <christelle@exemple.ga>\nM. Paul Ekomi <paul@exemple.ga>';saveCfg();toast('Participants d’exemple ajoutés (adresses fictives) : remplacez-les par les vrais avant d’envoyer.',8000)}
-  if(!$('fTitle').value){$('fTitle').value='Bureau exécutif du patronat';saveCfg()}
+  if(!$('fTitle').value){$('fTitle').value='Réunion de bureau (exemple)';saveCfg()}
   if(simRunning)return;resetMeeting();simRunning=true;simUsed=true;meetStart=Date.now();show('listen');$('recLbl').hidden=false;recTimer=setInterval(tickRec,500);setState('listen','J’écoute (simulation)');
   const SPK=['s-0','s-1','s-2','s-0','s-3','s-0','s-2','s-0'];
   for(let n=0;n<SIM.length&&simRunning;n++){const s=SIM[n];const w=s.split(' ');for(let i=1;i<=w.length&&simRunning;i++){interim=w.slice(0,i).join(' ');renderTx();speakLevel=.3+Math.random()*.4;await new Promise(r=>setTimeout(r,95))}interim='';speakLevel=0;addFinal(s,SPK[n%SPK.length]);await new Promise(r=>setTimeout(r,450))}
@@ -819,7 +825,7 @@ $('bReg').onclick=openReg;
 /* ---------- arrivée : entrer en salle = nouvelle réunion ---------- */
 async function enterRoom(){
   if(entering||phase!=='doors')return;
-  if(!$('fCode').value){$('drawer').hidden=false;toast('Tapez d’abord le code d’accès, puis cliquez à nouveau sur « Entrer en salle ».',7000);return}
+  if(!doorsReady()){$('drawer').hidden=false;updHint();(!$('fCode').value?$('fCode'):$('fTitle')).focus();toast('Paramétrez d’abord la réunion : code d’accès et intitulé. Les portes s’ouvriront ensuite.',7000);return}
   entering=true;$('drawer').hidden=true;$('dwrap').classList.add('open');
   // Entrer en salle = réunion vierge (nouvelle liste d'inscrits, nouveaux participants), sauf si la page vient d'être ouverte
   // avec un lien de configuration préparé à l'avance : on garde alors la séance et les participants prévus.
@@ -829,14 +835,23 @@ async function enterRoom(){
   if(ok&&$('fSession').value){showReg();renderReg()}
   show('welcome');entering=false;
 }
-function goDoors(){$('dwrap').classList.remove('open');show('doors')}
+function goDoors(){$('dwrap').classList.remove('open');show('doors');updateDoors()}
+/* Portes : fermées et neutres tant que la réunion n'est pas paramétrée (code + intitulé) ; ensuite elles affichent
+   l'organisateur, l'intitulé, la date et le lieu saisis dans les réglages. Rien de spécifique n'est écrit en dur. */
+function doorsReady(){return !!($('fCode').value&&$('fTitle').value.trim())}
+function updateDoors(){const ok=doorsReady(),org=($('fOrgName')&&$('fOrgName').value.trim())||'';
+  $('dOrg').textContent=ok&&org?org:'Salle de séance';
+  $('dTitle').textContent=ok?$('fTitle').value.trim():'En préparation';
+  $('dInfo').textContent=ok?[frDate($('fDate').value),$('fPlace').value.trim()].filter(Boolean).join(' · '):'';
+  $('bEnter').textContent=ok?'Entrer en salle':'Paramétrer la réunion';$('bEnter').classList.toggle('setup',!ok);
+  $('dSub').textContent=ok?'Prisca vous attend pour ouvrir la séance.':'Les portes s’ouvriront une fois la réunion paramétrée (code d’accès et intitulé, dans les réglages).'}
 $('bEnter').onclick=enterRoom;
 /* ---------- divers ---------- */
 function resetMeeting(){recentSegs=[];dupN=0;for(const k in relays){relays[k].kept=0;relays[k].dup=0}relaySend(false);simRunning=false;pauseRecog();stopDeepgram();engine=null;listening=false;for(const k in spkMap)delete spkMap[k];finals=[];interim='';cardsSeen=new Set();$('cards').innerHTML='';meetStart=0;pausedMs=0;pauseAt=0;clearInterval(recTimer);pv=null;sending=false;if(cdT){clearInterval(cdT);cdT=null}$('cd').hidden=true;$('recLbl').hidden=true;$('recT').textContent='00:00';$('say').textContent='';$('bListen').textContent='▶ Écouter';chunks=[];rec=null;renderTx()}
 $('bReset').onclick=()=>{newMeeting();cfgFromLink=false;goDoors();setState('idle','Prête');$('drawer').hidden=true};
 /* ---------- nouvelle réunion et historique ---------- */
 var simUsed=false;let mid=ls.get('pr_mid')||'';let meetTs=Number(ls.get('pr_mts'))||Date.now();
-function newMeeting(){resetMeeting();pv=null;simUsed=false;$('bPdf').disabled=true;$('fSession').value='';guests=[];$('fPeople').value='';$('doc').innerHTML='';
+function newMeeting(){resetMeeting();pv=null;simUsed=false;$('bPdf').disabled=true;$('bDocx').disabled=true;$('fSession').value='';guests=[];$('fPeople').value='';$('doc').innerHTML='';
   mid=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);meetTs=Date.now();ls.set('pr_mid',mid);ls.set('pr_mts',String(meetTs));
   saveCfg();showReg();renderReg()}
 if(!mid){mid=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);ls.set('pr_mid',mid);ls.set('pr_mts',String(meetTs))}
@@ -858,12 +873,32 @@ async function openHist(id){
     const css='body{font:16px/1.55 Figtree,system-ui,sans-serif;color:#0f1a14;margin:0;padding:28px 34px;background:#fbfaf6}h1{font-size:28px;margin:4px 0}h3{color:#00855a;margin:1.2em 0 .4em;font-size:17px}table{width:100%;border-collapse:collapse;font-size:.92em}th{background:#00855a;color:#fff;text-align:left;padding:7px 9px}td{border-bottom:1px solid #d5ddd7;padding:7px 9px;vertical-align:top}.kick{color:#00855a;font-weight:700;font-size:.82em}.meta{color:#55635a}.dh{border-bottom:3px solid #00855a;padding-bottom:10px}.typing{display:none}.ppl{columns:2;font-size:.92em}';
     const ppl=(h.participants||[]).map(p=>`<li>${p.civ?esc(p.civ)+' ':''}${esc(p.name||'')}${p.org?' ('+esc(p.org)+')':''}${p.email?' · '+esc(p.email):''}</li>`).join('');
     $('hFrame').srcdoc=`<!doctype html><meta charset="utf-8"><style>${css}</style><body>${h.crHtml||'<p>Compte-rendu non disponible.</p>'}<h3>Participants (${(h.participants||[]).length})</h3><ul class="ppl">${ppl||'<li>Aucun</li>'}</ul><p class="meta">Emails envoyés : ${Number(h.sent)||0}</p></body>`;
-    $('hPdf').hidden=!(h.crData&&h.crData.o);$('hPdf').onclick=()=>dlPdf(h.crData.o,h.crData.meta);
+    $('hPdf').hidden=$('hDocx').hidden=!(h.crData&&h.crData.o);$('hPdf').onclick=()=>dlPdf(h.crData.o,h.crData.meta);$('hDocx').onclick=()=>dlDocx(h.crData.o,h.crData.meta);
     $('hMod').hidden=false;
   }catch(e){toast('Impossible d’ouvrir cette séance.')}
 }
 async function dlPdf(o,meta){try{const d=await makePdf(o,meta);d.save(crPdfName(meta.title,meta.date))}catch(e){toast('PDF impossible à générer.')}}
 $('bPdf').onclick=()=>{if(pv)dlPdf(pv,pdfMeta(pv))};
+$('bDocx').onclick=()=>{if(pv)dlDocx(pv,pdfMeta(pv))};
+/* Version Word (modifiable) : pour le secrétaire de séance, qui peut corriger le compte-rendu et le rediffuser lui-même. */
+async function makeDocx(o,meta){if(!window.crDocx)throw new Error('docx_lib');return window.crDocx(o,{...meta,brand:brand()})}
+async function dlDocx(o,meta){try{const blob=await makeDocx(o,meta);const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=crDocxName(meta.title,meta.date);document.body.append(a);a.click();a.remove()}catch(e){toast('Version Word impossible à générer.')}}
+const b64=blob=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.onerror=j;f.readAsDataURL(blob)});
+async function sendSecretary(pdfAtt,okN){
+  const to=$('fSec').value.trim();if(!/^[^\s@<>,;:]+@[^\s@<>,;:]+\.[a-z]{2,}$/i.test(to))return;
+  const m=pdfMeta(pv),t=m.title;const atts=[];
+  try{atts.push({filename:crDocxName(t,m.date),content:await b64(await makeDocx(pv,m))})}catch(e){console.warn('Word indisponible',e)}
+  if(pdfAtt)atts.push(pdfAtt);
+  const g='#00855a',dl=frDate($('fDate').value);
+  const html=`<div style="font-family:Arial,Helvetica,sans-serif;color:#11201a;max-width:620px;line-height:1.55;font-size:15px"><p>Bonjour,</p>
+<p>Voici le compte-rendu de la séance « ${esc(t)} »${dl?' du '+esc(dl):''}, rédigé à l’issue de la réunion.</p>
+<p>${atts.length>1?'Vous le trouverez en pièces jointes en <b>version Word, modifiable</b>, et en PDF.':atts.length?'Vous le trouverez en pièce jointe.':''} ${okN?`Les ${okN} participants ont déjà reçu la version PDF.`:''}</p>
+<div style="border-left:4px solid ${g};background:#f3f7f4;padding:12px 16px;margin:16px 0">Vous pouvez corriger la version Word et la rediffuser si nécessaire.</div>
+<p>Bien cordialement,<br><b>Prisca Biyogo</b><br><span style="color:#55635a">Office Manager &amp; Secrétaire de séance · Timmy</span></p></div>`;
+  const text=['Bonjour,','',`Voici le compte-rendu de la séance « ${t} »${dl?' du '+dl:''}.`,atts.length>1?'En pièces jointes : version Word (modifiable) et PDF.':'',okN?`Les ${okN} participants ont déjà reçu la version PDF.`:'','Vous pouvez corriger la version Word et la rediffuser si nécessaire.','','Bien cordialement,','Prisca Biyogo','Office Manager & Secrétaire de séance · Timmy'].join('\n');
+  try{const r=await api('/api/send',{to,name:'Secrétariat de séance',subject:`Compte-rendu (version modifiable) : ${t}${dl?' ('+dl+')':''}`,html,text,attachments:atts.length?atts:undefined});const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok)throw new Error(j.error||r.status);toast('Version Word modifiable envoyée au secrétaire de séance.',6000)}
+  catch(e){toast('Envoi au secrétaire de séance en échec : '+(e.message||'erreur'),10000)}}
 $('bHist').onclick=loadHist;$('hClose').onclick=()=>$('hMod').hidden=true;$('hPrint').onclick=()=>{try{$('hFrame').contentWindow.print()}catch(e){}};
 $('bSet').onclick=$('hint').onclick=()=>{$('drawer').hidden=!$('drawer').hidden;updHint()};
 function updHint(){$('hint').hidden=!!$('fCode').value||!$('drawer').hidden}

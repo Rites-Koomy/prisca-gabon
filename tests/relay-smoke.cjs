@@ -14,7 +14,7 @@ await host.route('**/api/stt-token',r=>r.fulfill({status:200,contentType:'applic
 await fakeDeepgram(host,[[1500,'Bonjour à tous, nous ouvrons la séance sur la loi de finances.',0,.95],[5000,"Le projet relève l'acompte sur l'impôt minimum forfaitaire.",1,.9]]);
 await host.goto(BASE+'/');await host.waitForTimeout(800);
 if(await host.isHidden('#drawer'))await host.click('#bSet');
-await host.fill('#fCode',CODE);await host.uncheck('#fVoice');
+await host.fill('#fCode',CODE);await host.fill('#fTitle','Réunion test');await host.uncheck('#fVoice');
 await host.click('#bRelay');await host.waitForSelector('#relq:not([hidden])');
 const url=await host.textContent('#relUrl');console.log('relay url',url);
 const phone=await b.newPage({viewport:{width:390,height:844}});watch(phone);
@@ -25,7 +25,7 @@ await phone.screenshot({path:OUT+'/r-phone0.png'});
 await phone.click('#go');await phone.waitForTimeout(1500);await phone.screenshot({path:OUT+'/r-phone1.png'});
 await host.waitForTimeout(1500);await host.locator('#rlist').scrollIntoViewIfNeeded();await host.screenshot({path:OUT+'/r-host-settings.png'});
 console.log('row before:',await host.textContent('#rlist'));
-await host.click('#bClose');await host.click('#bListen');
+await host.click('#bClose');await host.click('#bEnter');await host.waitForTimeout(3000);await host.click('#bListen');
 await host.waitForTimeout(13000);
 await host.screenshot({path:OUT+'/r-host-listen.png'});await phone.screenshot({path:OUT+'/r-phone2.png'});
 const tx=await host.textContent('#tx');console.log('TX:',tx);

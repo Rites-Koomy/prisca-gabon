@@ -221,14 +221,20 @@ async function redact(req, env) {
 async function sendMail(req, env) {
   const b = await readJson(req, 3_000_000);
   const to = String(b.to || "").trim().toLowerCase();
-  // Pièce jointe facultative (le compte-rendu en PDF, base64), 2 Mo maximum.
-  let att = null;
-  if (b.attachment && b.attachment.content) {
-    const content = String(b.attachment.content).replace(/\s/g, "");
-    if (content.length > 2_800_000 || !/^[A-Za-z0-9+/=]+$/.test(content)) return json({ ok: false, error: "piece_jointe_invalide" }, 400);
-    const filename = String(b.attachment.filename || "compte-rendu.pdf").replace(/[\\/:*?"<>|\r\n]/g, "").slice(0, 120) || "compte-rendu.pdf";
-    att = { filename: filename.toLowerCase().endsWith(".pdf") ? filename : filename + ".pdf", content };
+  // Pièces jointes facultatives (base64) : le compte-rendu en PDF, et en Word (.docx) pour le secrétaire de séance.
+  // Deux fichiers au plus, 2 Mo en tout ; seules les extensions .pdf et .docx sont acceptées.
+  const atts = [];
+  const rawAtts = (Array.isArray(b.attachments) ? b.attachments : b.attachment ? [b.attachment] : []).filter((a) => a && a.content).slice(0, 2);
+  let total = 0;
+  for (const a of rawAtts) {
+    const content = String(a.content).replace(/\s/g, "");
+    total += content.length;
+    if (total > 2_800_000 || !/^[A-Za-z0-9+/=]+$/.test(content)) return json({ ok: false, error: "piece_jointe_invalide" }, 400);
+    let filename = String(a.filename || "compte-rendu.pdf").replace(/[\\/:*?"<>|\r\n]/g, "").slice(0, 120) || "compte-rendu.pdf";
+    if (!/\.(pdf|docx)$/i.test(filename)) filename += ".pdf";
+    atts.push({ filename, content });
   }
+  const att = atts.length ? atts : null;
   if (!EMAIL_RX.test(to)) return json({ ok: false, error: "email_invalide" }, 400);
   const subject = String(b.subject || "Compte-rendu de séance").slice(0, 200);
   const html = String(b.html || "");
@@ -241,7 +247,7 @@ async function sendMail(req, env) {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-      body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [to], subject, html, text, reply_to: env.MAIL_REPLY_TO || undefined, attachments: att ? [att] : undefined }),
+      body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [to], subject, html, text, reply_to: env.MAIL_REPLY_TO || undefined, attachments: att || undefined }),
     });
     const j = await r.json().catch(() => ({}));
     return r.ok ? json({ ok: true, id: j.id }) : json({ ok: false, error: j.message || `resend_${r.status}` }, 502);
@@ -250,7 +256,7 @@ async function sendMail(req, env) {
     const r = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": env.BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: to, name: String(b.name || "").slice(0, 100) || undefined }], subject, htmlContent: html, textContent: text, replyTo: env.MAIL_REPLY_TO ? { email: env.MAIL_REPLY_TO } : undefined, attachment: att ? [{ name: att.filename, content: att.content }] : undefined }),
+      body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: to, name: String(b.name || "").slice(0, 100) || undefined }], subject, htmlContent: html, textContent: text, replyTo: env.MAIL_REPLY_TO ? { email: env.MAIL_REPLY_TO } : undefined, attachment: att ? att.map((a) => ({ name: a.filename, content: a.content })) : undefined }),
     });
     const j = await r.json().catch(() => ({}));
     return r.ok ? json({ ok: true, id: j.messageId }) : json({ ok: false, error: j.message || `brevo_${r.status}` }, 502);
