@@ -38,6 +38,7 @@ Routes (`src/worker.js`) :
 | `POST /api/send` | code | un email par participant, via Resend ou Brevo |
 | `POST /api/tts` | code | voix ElevenLabs ; 204 si pas de clé → voix du navigateur |
 | `POST /api/stt-token` | code | jeton Deepgram temporaire (60 s) pour le WebSocket du navigateur |
+| `POST /api/history`, `GET /api/history[?id=]` | code | historique des séances (KV `h:<id>`, 1 an) : titre, date, participants, compte-rendu HTML, envois |
 
 « code » = en-tête `x-demo-code` égal au secret `DEMO_CODE`.
 
@@ -50,6 +51,8 @@ Points clés du front (`public/index.html`, JS sans dépendance externe ; QR cod
 - **Lien de configuration** : « Copier le lien tout prêt » encode la séance, les participants, le code et l'id d'inscription dans `#cfg=` ; Rites peut tout préparer depuis la France et envoyer le lien à l'opérateur.
 - **Vidéos d'état** : `VID` donne, pour chaque état, une liste de fichiers `/assets/prisca-<nom>.mp4` essayés dans l'ordre (HEAD) ; sinon `prisca.mp4`. Présents : `prisca-accueil` (accueil, parole, conclusion), `prisca-ecoute`, `prisca-redaction` (rédaction et envoi). Ajouter `prisca-parle`, `prisca-envoi` ou `prisca-conclusion` suffit pour qu'ils soient pris. Fondu enchaîné avec léger travelling (scale) entre deux balises `<video>`. Les vidéos sources de Rites sont dans `Medias/` (non déployé) ; les versions en ligne sont réencodées en 720x1280, sans son, et bouclées sans saut (la dernière seconde se fond dans la première). Le halo du cadre et les barres sous la vidéo suivent le niveau sonore.
 - **Arrivée** : vue `vDoors` (portes de la salle dessinées en CSS, titre de la séance sur le linteau, bouton « Entrer en salle », aussi Espace/Entrée). Entrer = ouvrir les portes puis la vue d'accueil avec le QR ; réutilise la séance d'inscription existante (`fSession`) sinon en crée une. « Nouvelle séance » (réglages) efface la séance et revient aux portes. Le panneau de réglages s'ouvre à gauche pour ne jamais masquer le QR. Barre de commandes et roue ⚙ (`#bSet`) dans l'en-tête, atténuées pendant la séance (`body.live`).
+- **Nouvelle réunion** : « Entrer en salle » appelle `newMeeting()` (nouvel id de séance `mid`, nouvelle session d'inscription, participants vidés), sauf juste après un lien `#cfg=` (`cfgFromLink`). Le compte-rendu est archivé (`archive()`) dès qu'il est rédigé puis après l'envoi ; consultable dans Réglages → Historique (iframe sandbox). Les simulations sont archivées avec le préfixe « (simulation) ».
+- **PDF** : `public/assets/cr-pdf.js` (`window.crPdf(o, meta)`) avec jsPDF 2.5.2 + jspdf-autotable 3.8.4 servis localement (MIT). Généré une fois dans le navigateur, joint à chaque email (`attachment` → Resend `attachments` / Brevo `attachment`, 2 Mo max) avec un email court ; si la génération échoue, l'email complet en HTML part comme avant. Téléchargeable depuis Réglages (Plan B) et depuis l'historique (`crData` stocké avec la séance). Polices standard : `safe()` remplace les caractères hors WinAnsi.
 - Raccourcis : Espace écouter/pause · Entrée clore et rédiger · S envoyer · Échap annuler l'envoi · R réglages · F plein écran.
 
 Modèle Claude : `claude-opus-5-5` (variable `MODEL`), `effort: low` pour la vitesse, `fallbacks: "default"` avec la bêta `server-side-fallback-2026-07-01` (repli automatique sans cette option si l'API renvoie 400). Ne descends pas de modèle sans l'accord de Rites.
@@ -99,7 +102,7 @@ node tests/ui-smoke.cjs                         # parcours complet en simulation
 3. Intégrer les vidéos d'état générées par Rites dans Flow (`docs/prompts-flow.md`), les compresser (`ffmpeg -crf 24 -movflags +faststart`, sans audio).
 4. Associer les « Intervenant N » aux noms des inscrits (l'opérateur renomme d'un clic, ou Claude déduit des prénoms prononcés) et les afficher dans la transcription.
 5. Résilience réseau : reconnexion Deepgram déjà gérée ; ajouter une file d'attente si `/api/send` échoue (renvoi automatique).
-6. Pièce jointe PDF du compte-rendu dans l'email.
+6. (Fait) Pièce jointe PDF du compte-rendu dans l'email.
 
 ## Règles
 

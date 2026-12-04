@@ -38,6 +38,8 @@ export default {
       if (p === "/api/send" && req.method === "POST") return sendMail(req, env);
       if (p === "/api/tts" && req.method === "POST") return tts(req, env);
       if (p === "/api/stt-token" && req.method === "POST") return sttToken(env);
+      if (p === "/api/history" && req.method === "POST") return saveHistory(req, env);
+      if (p === "/api/history" && req.method === "GET") return getHistory(url, env);
       return json({ ok: false, error: "not_found" }, 404);
     } catch (e) {
       return json({ ok: false, error: String(e.message || e) }, 500);
@@ -207,8 +209,16 @@ async function redact(req, env) {
 
 // ------------------------------------------------------------------ emails
 async function sendMail(req, env) {
-  const b = await readJson(req, 300_000);
+  const b = await readJson(req, 3_000_000);
   const to = String(b.to || "").trim().toLowerCase();
+  // Pièce jointe facultative (le compte-rendu en PDF, base64), 2 Mo maximum.
+  let att = null;
+  if (b.attachment && b.attachment.content) {
+    const content = String(b.attachment.content).replace(/\s/g, "");
+    if (content.length > 2_800_000 || !/^[A-Za-z0-9+/=]+$/.test(content)) return json({ ok: false, error: "piece_jointe_invalide" }, 400);
+    const filename = String(b.attachment.filename || "compte-rendu.pdf").replace(/[\\/:*?"<>|\r\n]/g, "").slice(0, 120) || "compte-rendu.pdf";
+    att = { filename: filename.toLowerCase().endsWith(".pdf") ? filename : filename + ".pdf", content };
+  }
   if (!EMAIL_RX.test(to)) return json({ ok: false, error: "email_invalide" }, 400);
   const subject = String(b.subject || "Compte-rendu de séance").slice(0, 200);
   const html = String(b.html || "");
@@ -221,7 +231,7 @@ async function sendMail(req, env) {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-      body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [to], subject, html, text, reply_to: env.MAIL_REPLY_TO || undefined }),
+      body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [to], subject, html, text, reply_to: env.MAIL_REPLY_TO || undefined, attachments: att ? [att] : undefined }),
     });
     const j = await r.json().catch(() => ({}));
     return r.ok ? json({ ok: true, id: j.id }) : json({ ok: false, error: j.message || `resend_${r.status}` }, 502);
@@ -230,7 +240,7 @@ async function sendMail(req, env) {
     const r = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": env.BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: to, name: String(b.name || "").slice(0, 100) || undefined }], subject, htmlContent: html, textContent: text, replyTo: env.MAIL_REPLY_TO ? { email: env.MAIL_REPLY_TO } : undefined }),
+      body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: to, name: String(b.name || "").slice(0, 100) || undefined }], subject, htmlContent: html, textContent: text, replyTo: env.MAIL_REPLY_TO ? { email: env.MAIL_REPLY_TO } : undefined, attachment: att ? [{ name: att.filename, content: att.content }] : undefined }),
     });
     const j = await r.json().catch(() => ({}));
     return r.ok ? json({ ok: true, id: j.messageId }) : json({ ok: false, error: j.message || `brevo_${r.status}` }, 502);
@@ -263,4 +273,45 @@ async function sttToken(env) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.access_token) return json({ ok: false, error: `deepgram_${r.status}` }, 502);
   return json({ ok: true, token: j.access_token });
+}
+
+// ------------------------------------------------------------------ historique des séances
+// Une entrée par séance (clé h:<id>, conservée 1 an) : titre, date, lieu, participants, compte-rendu (HTML déjà échappé par la page), envois.
+const HIST_TTL = 60 * 60 * 24 * 365;
+async function saveHistory(req, env) {
+  if (!env.PRISCA_KV) return json({ ok: false, error: "kv_missing" }, 501);
+  const b = await readJson(req, 600_000);
+  const id = String(b.id || "").replace(/[^a-z0-9-]/gi, "").slice(0, 40);
+  if (!id) return json({ ok: false, error: "id" }, 400);
+  const people = (Array.isArray(b.participants) ? b.participants : []).slice(0, 300).map((x) => ({
+    name: String(x.name || "").slice(0, 120), email: String(x.email || "").slice(0, 160), org: String(x.org || "").slice(0, 120),
+  }));
+  const rec = {
+    id, title: String(b.title || "Séance").slice(0, 160), date: String(b.date || "").slice(0, 60), place: String(b.place || "").slice(0, 80),
+    session: String(b.session || "").slice(0, 20), participants: people, crHtml: String(b.crHtml || "").slice(0, 400_000),
+    sent: Number(b.sent) || 0, ts: Number(b.ts) || Date.now(), updated: Date.now(),
+  };
+  // Données du compte-rendu (pour regénérer le PDF depuis l'historique), si raisonnables.
+  try { const cd = JSON.stringify(b.crData || null); if (cd.length < 300_000) rec.crData = JSON.parse(cd); } catch (e) {}
+  const meta = { title: rec.title, date: rec.date, place: rec.place, n: people.length, sent: rec.sent, ts: rec.ts, cr: !!rec.crHtml };
+  await env.PRISCA_KV.put(`h:${id}`, JSON.stringify(rec), { expirationTtl: HIST_TTL, metadata: meta });
+  return json({ ok: true });
+}
+
+async function getHistory(url, env) {
+  if (!env.PRISCA_KV) return json({ ok: false, error: "kv_missing" }, 501);
+  const id = (url.searchParams.get("id") || "").replace(/[^a-z0-9-]/gi, "");
+  if (id) {
+    const rec = await env.PRISCA_KV.get(`h:${id}`, "json");
+    return rec ? json({ ok: true, item: rec }) : json({ ok: false, error: "not_found" }, 404);
+  }
+  const items = [];
+  let cursor;
+  do {
+    const r = await env.PRISCA_KV.list({ prefix: "h:", cursor });
+    for (const k of r.keys) items.push({ id: k.name.slice(2), ...(k.metadata || {}) });
+    cursor = r.list_complete ? null : r.cursor;
+  } while (cursor && items.length < 500);
+  items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  return json({ ok: true, items: items.slice(0, 100) });
 }
